@@ -4871,7 +4871,13 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
 #else
     scs->static_config.variance_octile = config_struct->variance_octile;
 #endif
-    scs->static_config.variance_boost_curve = config_struct->variance_boost_curve;
+    if (config_struct->variance_boost_curve == (uint8_t)DEFAULT) {
+        scs->static_config.variance_boost_curve = (config_struct->transfer_characteristics == EB_CICP_TC_SMPTE_2084)
+            ? 3
+            : 0;
+    } else {
+        scs->static_config.variance_boost_curve = config_struct->variance_boost_curve;
+    }
 
     // Temporal filtering strength
     scs->static_config.tf_strength = config_struct->tf_strength;
