@@ -2079,7 +2079,7 @@ static INLINE bool is_plain_luma_pred(const PictureControlSet* pcs, const ModeDe
 // Search for the best interpolation filter; updates the interp filter under the candidate.
 // For fullpel candidates, interp filter doesn't impact the prediction, but the filter with the
 // best rate will still be selected.  If a new interp filter is selected for a non-fullpel candidate
-// the luma pred will be marked invalid.
+// the luma pred will be marked invalid, unless the search left that filter's prediction in cand_bf->pred.
 static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* ref_pic_list0,
                                         EbPictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
@@ -2089,10 +2089,9 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
     const uint32_t      encoder_bit_depth  = scs->static_config.encoder_bit_depth;
 
     /* Save the original interp filter because the compensation is likely available
-     * for that filter, and can be skipped in IFS. Also, we shouldn't overwrite
-     * the pred buffer with a filter that is different from the input, because
-     * the luma compensation may be skipped after the search if the best selected
-     * interp filter matches in the input interp filter. */
+     * for that filter, and can be skipped in IFS. The luma compensation may be
+     * skipped after the search, so the pred buffer is only overwritten once it no
+     * longer holds the best filter, and the filter it holds is tracked (pred_filters below). */
     const uint32_t org_interp_filters = cand_bf->cand->block_mi.interp_filters;
 
     // The interpolation filter does not affect the prediction for fullpel MVs (when scaling is not used). Therefore,
@@ -2121,6 +2120,17 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
     int32_t  switchable_rate = 0;
     uint64_t rd              = (uint64_t)~0;
     uint32_t best_filters    = 0;
+    // The luma prediction of the selected filter is left in cand_bf->pred, so that the caller does not have to
+    // predict it again when the search selects a filter other than the input one. Each filter is predicted into the
+    // buffer that does not hold the best prediction so far: the scratch buffer, or cand_bf->pred once the best one
+    // is in the scratch buffer. At most one copy is then needed after the search. pred_filters is the filter whose
+    // luma prediction cand_bf->pred holds, when pred_valid. Not done at MDS0, where the caller always predicts, nor
+    // for 10-bit.
+    const bool keep_best_pred = ctx->md_stage > MD_STAGE_0 && !hbd_md &&
+        SVT_EFFECTIVE_BIT_DEPTH(encoder_bit_depth) == EB_EIGHT_BIT;
+    bool     pred_valid      = cand_bf->valid_luma_pred;
+    uint32_t pred_filters    = org_interp_filters;
+    bool     best_in_scratch = false;
 
     // Loop over allowable filter combinations and select the best one
     for (unsigned int i = 0; i < DUAL_FILTER_SET_SIZE; i++) {
@@ -2134,19 +2144,29 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
 
         const int32_t tmp_rs = svt_aom_get_switchable_rate(&cand_bf->cand->block_mi, frm_hdr, ctx, enable_dual_filter);
         uint64_t      tmp_rd;
+        bool          tmp_in_scratch = false;
 
         // Interpolation filter doesn't affect the fullpel prediction
         if (is_fp) {
             tmp_rd = RDCOST(full_lambda_divided, tmp_rs, 0);
         } else {
             /*
-             * Skip the prediction if the interp_filter matches the current interp_filter
-             * for MDS1 or higher (since previously performed @ mds0), and EB_EIGHT_BIT (to do for EB_TEN_BIT).
+             * Skip the prediction if the pred buffer still holds this interp_filter (performed @ mds0 and not
+             * overwritten by this search), for MDS1 or higher, and EB_EIGHT_BIT (to do for EB_TEN_BIT).
              */
-            const uint8_t is_pred_buffer_ready = (cand_bf->valid_luma_pred &&
-                                                  cand_bf->cand->block_mi.interp_filters == org_interp_filters &&
+            const uint8_t is_pred_buffer_ready = (pred_valid &&
+                                                  cand_bf->cand->block_mi.interp_filters == pred_filters &&
                                                   ctx->md_stage > MD_STAGE_0 &&
                                                   SVT_EFFECTIVE_BIT_DEPTH(encoder_bit_depth) == EB_EIGHT_BIT);
+            // The pred buffer is free to predict into once the best prediction so far is in the scratch buffer
+            EbPictureBufferDesc* const tmp_pred = is_pred_buffer_ready || (keep_best_pred && best_in_scratch)
+                ? cand_bf->pred
+                : ctx->scratch_prediction_ptr;
+            if (is_pred_buffer_ready == 0 && tmp_pred == cand_bf->pred) {
+                cand_bf->dct_dct_key = 0;
+                pred_filters         = cand_bf->cand->block_mi.interp_filters;
+                pred_valid           = true;
+            }
 
             if (is_pred_buffer_ready == 0 && plain_luma) {
                 av1_inter_prediction_light_pd1(scs,
@@ -2154,7 +2174,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                                                &cand_bf->cand->block_mi,
                                                ref_pic_list0,
                                                ref_pic_list1,
-                                               ctx->scratch_prediction_ptr,
+                                               tmp_pred,
                                                PICTURE_BUFFER_DESC_LUMA_MASK,
                                                0,
                                                &scs->sf_identity,
@@ -2181,7 +2201,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                     ref_pic_list1,
                     ctx->blk_org_x,
                     ctx->blk_org_y,
-                    ctx->scratch_prediction_ptr,
+                    tmp_pred,
                     0,
                     0,
                     PICTURE_BUFFER_DESC_LUMA_MASK,
@@ -2191,17 +2211,12 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
 
             int32_t tmp_rate;
             int64_t tmp_dist;
-            model_rd_for_sb(pcs,
-                            is_pred_buffer_ready ? cand_bf->pred : ctx->scratch_prediction_ptr,
-                            ctx,
-                            PLANE_Y,
-                            PLANE_Y,
-                            &tmp_rate,
-                            &tmp_dist,
-                            hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+            model_rd_for_sb(
+                pcs, tmp_pred, ctx, PLANE_Y, PLANE_Y, &tmp_rate, &tmp_dist, hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
 
             // Add distortion/rate cost to the signaling cost
-            tmp_rd = RDCOST(full_lambda_divided, tmp_rs + tmp_rate, tmp_dist);
+            tmp_rd         = RDCOST(full_lambda_divided, tmp_rs + tmp_rate, tmp_dist);
+            tmp_in_scratch = tmp_pred == ctx->scratch_prediction_ptr;
         }
 
         if (scs->vq_ctrls.sharpness_ctrls.ifs && pcs->ppcs->is_noise_level) {
@@ -2215,15 +2230,27 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
             rd              = tmp_rd;
             switchable_rate = tmp_rs;
             best_filters    = cand_bf->cand->block_mi.interp_filters;
+            best_in_scratch = tmp_in_scratch;
         }
     }
 
     cand_bf->cand->block_mi.interp_filters = best_filters;
 
-    // If a new interp filter was selected, then the existing pred will not be valid (unless it's
-    // a fullpel MV, in which case the interp filter won't impact prediction and one may be chosen for rate only)
-    if (!is_fp && org_interp_filters != best_filters) {
-        cand_bf->valid_luma_pred = false;
+    // The pred is valid only if it holds the luma prediction of the selected filter (for a fullpel MV the interp
+    // filter won't impact prediction, and one may be chosen for rate only)
+    if (!is_fp) {
+        if (keep_best_pred && best_in_scratch) {
+            svt_av1_copy_wxh_8bit(ctx->scratch_prediction_ptr->y_buffer,
+                                  ctx->scratch_prediction_ptr->y_stride,
+                                  cand_bf->pred->y_buffer,
+                                  cand_bf->pred->y_stride,
+                                  ctx->blk_geom->bheight,
+                                  ctx->blk_geom->bwidth);
+            cand_bf->dct_dct_key = 0;
+            pred_filters         = best_filters;
+            pred_valid           = true;
+        }
+        cand_bf->valid_luma_pred = pred_valid && pred_filters == best_filters;
     }
 
     // If filters are non-zero, cannot use skip_mode. Opt to use IFS over skip_mode.
@@ -3954,6 +3981,10 @@ EbErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext*
     uint32_t component_mask = ctx->mds_do_chroma ? PICTURE_BUFFER_DESC_FULL_MASK : PICTURE_BUFFER_DESC_LUMA_MASK;
     // Skip luma prediction if
     if (ctx->md_stage >= MD_STAGE_1 && cand_bf->valid_luma_pred) {
+        if (component_mask == PICTURE_BUFFER_DESC_LUMA_MASK && !ctx->need_hbd_comp_mds3) {
+            // Luma is the only plane requested and it is already in the prediction buffer.
+            return EB_ErrorNone;
+        }
         if (component_mask == PICTURE_BUFFER_DESC_FULL_MASK && !ctx->need_hbd_comp_mds3) {
             // The mask generation for DIFFWTD compound mode is done for luma, using luma samples, so must always
             // perform luma prediction if DIFFWTD is used.
