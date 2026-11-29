@@ -498,8 +498,15 @@ uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
     }
 
     // RDOQ already counted the eob, level and sign bits of these coefficients
-    const bool reuse_rdoq_rate = !allow_update_cdf && qcoeff == ctx->rdoq_rate_qcoeff && eob == ctx->rdoq_rate_eob &&
-        ctx->rdoq_rate_key == get_rdoq_rate_key(transform_size, transform_type, plane_type, txb_skip_ctx, dc_sign_ctx);
+    const uint32_t rdoq_rate_key = get_rdoq_rate_key(
+        transform_size, transform_type, plane_type, txb_skip_ctx, dc_sign_ctx);
+    const bool reuse_last_rdoq_rate = !allow_update_cdf && qcoeff == ctx->rdoq_rate_qcoeff &&
+        eob == ctx->rdoq_rate_eob && ctx->rdoq_rate_key == rdoq_rate_key;
+    const bool reuse_prev_rdoq_rate = !allow_update_cdf && !reuse_last_rdoq_rate &&
+        qcoeff == ctx->rdoq_rate_prev_qcoeff && eob == ctx->rdoq_rate_prev_eob &&
+        ctx->rdoq_rate_prev_key == rdoq_rate_key;
+    const bool    reuse_rdoq_rate = reuse_last_rdoq_rate || reuse_prev_rdoq_rate;
+    const int32_t rdoq_rate       = reuse_prev_rdoq_rate ? ctx->rdoq_rate_prev : ctx->rdoq_rate;
     if (eob > 1 && (!reuse_rdoq_rate || CHECK_RDOQ_RATE_REUSE)) {
         svt_av1_txb_init_levels(qcoeff, width, get_levels_rows(scan, eob, bwl, height, tx_class), levels);
     }
@@ -515,7 +522,7 @@ uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
                                                                            transform_type,
                                                                            reduced_transform_set_flag);
     if (reuse_rdoq_rate && !CHECK_RDOQ_RATE_REUSE) {
-        return cost + ctx->rdoq_rate;
+        return cost + rdoq_rate;
     }
     const int32_t cost_before_coeffs = cost;
 
@@ -608,7 +615,7 @@ uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
         assert(false);
         break;
     }
-    assert(!reuse_rdoq_rate || cost == cost_before_coeffs + ctx->rdoq_rate);
+    assert(!reuse_rdoq_rate || cost == cost_before_coeffs + rdoq_rate);
     (void)cost_before_coeffs;
     return cost;
 }
@@ -1338,8 +1345,9 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
 EbErrorType svt_aom_txb_estimate_coeff_bits_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                 uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
                                                 uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
-    // coefficients from svt_aom_quantize_inv_quantize_light(), so the recorded RDOQ rate does not apply
-    ctx->rdoq_rate_qcoeff = NULL;
+    // coefficients from svt_aom_quantize_inv_quantize_light(), so the recorded RDOQ rates do not apply
+    ctx->rdoq_rate_qcoeff      = NULL;
+    ctx->rdoq_rate_prev_qcoeff = NULL;
     if (y_eob) {
         *y_txb_coeff_bits = svt_av1_cost_coeffs_txb(
             ctx,
