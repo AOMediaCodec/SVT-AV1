@@ -1706,7 +1706,12 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                                       uint32_t component_type, uint32_t bit_depth, TxType tx_type,
                                       int16_t txb_skip_context, int16_t dc_sign_context, PredictionMode pred_mode,
                                       uint32_t lambda, bool is_encode_pass) {
-    ctx->rdoq_rate_qcoeff = NULL;
+    // the last RDOQ result becomes the previous one, unless this call rewrites its coefficients
+    ctx->rdoq_rate_prev_qcoeff = ctx->rdoq_rate_qcoeff == (const TranLow*)quant_coeff ? NULL : ctx->rdoq_rate_qcoeff;
+    ctx->rdoq_rate_prev        = ctx->rdoq_rate;
+    ctx->rdoq_rate_prev_key    = ctx->rdoq_rate_key;
+    ctx->rdoq_rate_prev_eob    = ctx->rdoq_rate_eob;
+    ctx->rdoq_rate_qcoeff      = NULL;
 
     SequenceControlSet* scs     = pcs->scs;
     EncodeContext*      enc_ctx = scs->enc_ctx;
