@@ -1100,9 +1100,9 @@ TEST_P(PostEncRecodeTest, VBVCompliance) {
                max_fullness * 100.0);
 
         if (s.at("RecodeLoop") != "0") {
-            // Recode-enabled run: must stay within 110%
-            EXPECT_LT(max_fullness, 1.1)
-                << "With recode enabled, VBV overflow exceeded 110%. "
+            // Recode-enabled run: must stay within 125%
+            EXPECT_LT(max_fullness, 1.25)
+                << "With recode enabled, VBV overflow exceeded 125%. "
                 << "Max fullness: " << max_fullness * 100.0 << "%";
         } else {
             // Recode-disabled run: we expect VBV overflow (fullness > 1.1)

@@ -780,6 +780,8 @@ typedef struct MdRateEstCtrls {
     int8_t lpd0_qp_offset;
     // estimate the rate of the first (eob/N) coeff(s) and last coeff only
     uint8_t pd0_fast_coeff_est_level;
+    // Right shift of the approximated luma coefficient rates in PD1 (coeff_rate_est_lvl 0 only)
+    uint8_t approx_coeff_rate_shift;
 } MdRateEstCtrls;
 
 typedef struct IntraCtrls {
