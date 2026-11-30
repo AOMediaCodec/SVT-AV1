@@ -657,8 +657,7 @@ static void svt_cdef_filter_block_4xn_16_avx2(uint16_t* dst, int32_t dstride, co
                                               int32_t sec_strength, int32_t dir, int32_t pri_damping,
                                               int32_t sec_damping, int32_t coeff_shift, uint8_t height,
                                               uint8_t subsampling_factor) {
-    __m256i        p0, p1, p2, p3, sum, row, res;
-    __m256i        max, min, large = _mm256_set1_epi16(CDEF_VERY_LARGE);
+    __m256i        large            = _mm256_set1_epi16(CDEF_VERY_LARGE);
     const int32_t  po1              = svt_aom_eb_cdef_directions[dir][0];
     const int32_t  po2              = svt_aom_eb_cdef_directions[dir][1];
     const int32_t  s1o1             = svt_aom_eb_cdef_directions[(dir + 2)][0];
@@ -677,22 +676,23 @@ static void svt_cdef_filter_block_4xn_16_avx2(uint16_t* dst, int32_t dstride, co
         sec_damping = AOMMAX(0, sec_damping - get_msb(sec_strength));
     }
     for (uint32_t i = 0; i < height; i += (4 * subsampling_factor)) {
-        sum = _mm256_setzero_si256();
-        row = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE));
-        min = max = row;
+        __m256i max;
+        __m256i sum = _mm256_setzero_si256();
+        __m256i row = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE));
+        __m256i min = max = row;
 
         // Primary near taps
-        p0 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + po1),
-                               *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + po1),
-                               *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + po1),
-                               *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + po1));
-        p1 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - po1),
-                               *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - po1),
-                               *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - po1),
-                               *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - po1));
+        __m256i p0 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + po1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + po1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + po1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + po1));
+        __m256i p1 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - po1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - po1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - po1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - po1));
 
         max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
                                _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
@@ -722,31 +722,31 @@ static void svt_cdef_filter_block_4xn_16_avx2(uint16_t* dst, int32_t dstride, co
         sum = _mm256_add_epi16(sum, _mm256_mullo_epi16(_mm256_set1_epi16(pri_taps[1]), _mm256_add_epi16(p0, p1)));
 
         // Secondary near taps
-        p0  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s1o1),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s1o1));
-        p1  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s1o1),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s1o1));
-        p2  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s2o1),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s2o1));
-        p3  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s2o1),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s2o1));
-        max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
-                               _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
-        max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p2, large), p2)),
-                               _mm256_andnot_si256(_mm256_cmpeq_epi16(p3, large), p3));
-        min = _mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(min, p0), p1), p2), p3);
-        p0  = constrain16(p0, row, sec_strength_256, sec_damping);
-        p1  = constrain16(p1, row, sec_strength_256, sec_damping);
-        p2  = constrain16(p2, row, sec_strength_256, sec_damping);
-        p3  = constrain16(p3, row, sec_strength_256, sec_damping);
+        p0         = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s1o1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s1o1));
+        p1         = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s1o1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s1o1));
+        __m256i p2 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s2o1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s2o1));
+        __m256i p3 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s2o1),
+                                       *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
+                                       *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
+                                       *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s2o1));
+        max        = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
+                                      _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
+        max        = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p2, large), p2)),
+                                      _mm256_andnot_si256(_mm256_cmpeq_epi16(p3, large), p3));
+        min        = _mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(min, p0), p1), p2), p3);
+        p0         = constrain16(p0, row, sec_strength_256, sec_damping);
+        p1         = constrain16(p1, row, sec_strength_256, sec_damping);
+        p2         = constrain16(p2, row, sec_strength_256, sec_damping);
+        p3         = constrain16(p3, row, sec_strength_256, sec_damping);
 
         // sum += sec_taps[0] * (p0 + p1 + p2 + p3)
         sum = _mm256_add_epi16(
@@ -788,11 +788,11 @@ static void svt_cdef_filter_block_4xn_16_avx2(uint16_t* dst, int32_t dstride, co
                                _mm256_add_epi16(_mm256_add_epi16(p0, p1), _mm256_add_epi16(p2, p3))));
 
         // res = row + ((sum - (sum < 0) + 8) >> 4)
-        sum = _mm256_add_epi16(sum, _mm256_cmpgt_epi16(_mm256_setzero_si256(), sum));
-        res = _mm256_add_epi16(sum, _mm256_set1_epi16(8));
-        res = _mm256_srai_epi16(res, 4);
-        res = _mm256_add_epi16(row, res);
-        res = _mm256_min_epi16(_mm256_max_epi16(res, min), max);
+        sum         = _mm256_add_epi16(sum, _mm256_cmpgt_epi16(_mm256_setzero_si256(), sum));
+        __m256i res = _mm256_add_epi16(sum, _mm256_set1_epi16(8));
+        res         = _mm256_srai_epi16(res, 4);
+        res         = _mm256_add_epi16(row, res);
+        res         = _mm256_min_epi16(_mm256_max_epi16(res, min), max);
 
         *(uint64_t*)(dst + i * dstride)                              = _mm256_extract_epi64(res, 3);
         *(uint64_t*)(dst + (i + (1 * subsampling_factor)) * dstride) = _mm256_extract_epi64(res, 2);
@@ -808,14 +808,14 @@ static void svt_cdef_filter_block_4xn_8_avx2(uint8_t* dst, int32_t dstride, cons
                                              int32_t sec_strength, int32_t dir, int32_t pri_damping,
                                              int32_t sec_damping, int32_t coeff_shift, uint8_t height,
                                              uint8_t subsampling_factor) {
-    __m256i       p0, p1, p2, p3, sum, row, res;
-    __m256i       max, min, large = _mm256_set1_epi16(CDEF_VERY_LARGE);
-    const int32_t po1  = svt_aom_eb_cdef_directions[dir][0];
-    const int32_t po2  = svt_aom_eb_cdef_directions[dir][1];
-    const int32_t s1o1 = svt_aom_eb_cdef_directions[(dir + 2)][0];
-    const int32_t s1o2 = svt_aom_eb_cdef_directions[(dir + 2)][1];
-    const int32_t s2o1 = svt_aom_eb_cdef_directions[(dir - 2)][0];
-    const int32_t s2o2 = svt_aom_eb_cdef_directions[(dir - 2)][1];
+    __m256i       p0, p1;
+    __m256i       large = _mm256_set1_epi16(CDEF_VERY_LARGE);
+    const int32_t po1   = svt_aom_eb_cdef_directions[dir][0];
+    const int32_t po2   = svt_aom_eb_cdef_directions[dir][1];
+    const int32_t s1o1  = svt_aom_eb_cdef_directions[(dir + 2)][0];
+    const int32_t s1o2  = svt_aom_eb_cdef_directions[(dir + 2)][1];
+    const int32_t s2o1  = svt_aom_eb_cdef_directions[(dir - 2)][0];
+    const int32_t s2o2  = svt_aom_eb_cdef_directions[(dir - 2)][1];
 
     const int32_t* pri_taps         = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int32_t* sec_taps         = svt_aom_eb_cdef_sec_taps[(pri_strength >> coeff_shift) & 1];
@@ -830,12 +830,13 @@ static void svt_cdef_filter_block_4xn_8_avx2(uint8_t* dst, int32_t dstride, cons
     }
 
     for (uint32_t i = 0; i < height; i += (4 * subsampling_factor)) {
-        sum = _mm256_setzero_si256();
-        row = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE),
-                                *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE));
-        min = max = row;
+        __m256i max;
+        __m256i sum = _mm256_setzero_si256();
+        __m256i row = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE),
+                                        *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE));
+        __m256i min = max = row;
 
         if (pri_strength) {
             // Primary near taps
@@ -878,31 +879,31 @@ static void svt_cdef_filter_block_4xn_8_avx2(uint8_t* dst, int32_t dstride, cons
 
         if (sec_strength) {
             // Secondary near taps
-            p0  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s1o1),
-                                    *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
-                                    *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
-                                    *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s1o1));
-            p1  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s1o1),
-                                    *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
-                                    *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
-                                    *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s1o1));
-            p2  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s2o1),
-                                    *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
-                                    *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
-                                    *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s2o1));
-            p3  = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s2o1),
-                                    *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
-                                    *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
-                                    *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s2o1));
-            max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
-                                   _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
-            max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p2, large), p2)),
-                                   _mm256_andnot_si256(_mm256_cmpeq_epi16(p3, large), p3));
-            min = _mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(min, p0), p1), p2), p3);
-            p0  = constrain16(p0, row, sec_strength_256, sec_damping);
-            p1  = constrain16(p1, row, sec_strength_256, sec_damping);
-            p2  = constrain16(p2, row, sec_strength_256, sec_damping);
-            p3  = constrain16(p3, row, sec_strength_256, sec_damping);
+            p0         = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s1o1),
+                                           *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
+                                           *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s1o1),
+                                           *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s1o1));
+            p1         = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s1o1),
+                                           *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
+                                           *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s1o1),
+                                           *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s1o1));
+            __m256i p2 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE + s2o1),
+                                           *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
+                                           *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE + s2o1),
+                                           *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE + s2o1));
+            __m256i p3 = _mm256_set_epi64x(*(uint64_t*)(in + i * CDEF_BSTRIDE - s2o1),
+                                           *(uint64_t*)(in + (i + (1 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
+                                           *(uint64_t*)(in + (i + (2 * subsampling_factor)) * CDEF_BSTRIDE - s2o1),
+                                           *(uint64_t*)(in + (i + (3 * subsampling_factor)) * CDEF_BSTRIDE - s2o1));
+            max        = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
+                                          _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
+            max        = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p2, large), p2)),
+                                          _mm256_andnot_si256(_mm256_cmpeq_epi16(p3, large), p3));
+            min        = _mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(_mm256_min_epi16(min, p0), p1), p2), p3);
+            p0         = constrain16(p0, row, sec_strength_256, sec_damping);
+            p1         = constrain16(p1, row, sec_strength_256, sec_damping);
+            p2         = constrain16(p2, row, sec_strength_256, sec_damping);
+            p3         = constrain16(p3, row, sec_strength_256, sec_damping);
 
             // sum += sec_taps[0] * (p0 + p1 + p2 + p3)
             sum = _mm256_add_epi16(
@@ -945,12 +946,12 @@ static void svt_cdef_filter_block_4xn_8_avx2(uint8_t* dst, int32_t dstride, cons
         }
 
         // res = row + ((sum - (sum < 0) + 8) >> 4)
-        sum = _mm256_add_epi16(sum, _mm256_cmpgt_epi16(_mm256_setzero_si256(), sum));
-        res = _mm256_add_epi16(sum, _mm256_set1_epi16(8));
-        res = _mm256_srai_epi16(res, 4);
-        res = _mm256_add_epi16(row, res);
-        res = _mm256_min_epi16(_mm256_max_epi16(res, min), max);
-        res = _mm256_packus_epi16(res, res);
+        sum         = _mm256_add_epi16(sum, _mm256_cmpgt_epi16(_mm256_setzero_si256(), sum));
+        __m256i res = _mm256_add_epi16(sum, _mm256_set1_epi16(8));
+        res         = _mm256_srai_epi16(res, 4);
+        res         = _mm256_add_epi16(row, res);
+        res         = _mm256_min_epi16(_mm256_max_epi16(res, min), max);
+        res         = _mm256_packus_epi16(res, res);
 
         *(int32_t*)(dst + i * dstride)                              = _mm256_extract_epi32(res, 5);
         *(int32_t*)(dst + (i + (1 * subsampling_factor)) * dstride) = _mm256_extract_epi32(res, 4);
@@ -966,14 +967,14 @@ static void svt_cdef_filter_block_8xn_8_avx2(uint8_t* dst, int32_t dstride, cons
                                              int32_t sec_damping, int32_t coeff_shift, uint8_t height,
                                              uint8_t subsampling_factor) {
     int32_t       i;
-    __m256i       sum, p0, p1, p2, p3, row, res;
-    __m256i       max, min, large = _mm256_set1_epi16(CDEF_VERY_LARGE);
-    const int32_t po1  = svt_aom_eb_cdef_directions[dir][0];
-    const int32_t po2  = svt_aom_eb_cdef_directions[dir][1];
-    const int32_t s1o1 = svt_aom_eb_cdef_directions[(dir + 2)][0];
-    const int32_t s1o2 = svt_aom_eb_cdef_directions[(dir + 2)][1];
-    const int32_t s2o1 = svt_aom_eb_cdef_directions[(dir - 2)][0];
-    const int32_t s2o2 = svt_aom_eb_cdef_directions[(dir - 2)][1];
+    __m256i       p0, p1;
+    __m256i       large = _mm256_set1_epi16(CDEF_VERY_LARGE);
+    const int32_t po1   = svt_aom_eb_cdef_directions[dir][0];
+    const int32_t po2   = svt_aom_eb_cdef_directions[dir][1];
+    const int32_t s1o1  = svt_aom_eb_cdef_directions[(dir + 2)][0];
+    const int32_t s1o2  = svt_aom_eb_cdef_directions[(dir + 2)][1];
+    const int32_t s2o1  = svt_aom_eb_cdef_directions[(dir - 2)][0];
+    const int32_t s2o2  = svt_aom_eb_cdef_directions[(dir - 2)][1];
     // SSE CHKN
     const int32_t* pri_taps         = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int32_t* sec_taps         = svt_aom_eb_cdef_sec_taps[(pri_strength >> coeff_shift) & 1];
@@ -993,11 +994,12 @@ static void svt_cdef_filter_block_8xn_8_avx2(uint8_t* dst, int32_t dstride, cons
     }
 
     for (i = 0; i < height; i += (2 * subsampling_factor)) {
-        sum = _mm256_setzero_si256();
-        row = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE)),
-                                _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE)));
+        __m256i max;
+        __m256i sum = _mm256_setzero_si256();
+        __m256i row = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE)),
+                                        _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE)));
 
-        min = max = row;
+        __m256i min = max = row;
         if (pri_strength) {
             // Primary near taps
             p0  = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE + po1)),
@@ -1030,14 +1032,16 @@ static void svt_cdef_filter_block_8xn_8_avx2(uint8_t* dst, int32_t dstride, cons
 
         if (sec_strength) {
             // Secondary near taps
-            p0  = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE + s1o1)),
-                                    _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE + s1o1)));
-            p1  = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE - s1o1)),
-                                    _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE - s1o1)));
-            p2  = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE + s2o1)),
-                                    _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE + s2o1)));
-            p3  = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE - s2o1)),
-                                    _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE - s2o1)));
+            p0 = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE + s1o1)),
+                                   _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE + s1o1)));
+            p1 = _mm256_setr_m128i(_mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE - s1o1)),
+                                   _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE - s1o1)));
+            __m256i p2 = _mm256_setr_m128i(
+                _mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE + s2o1)),
+                _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE + s2o1)));
+            __m256i p3 = _mm256_setr_m128i(
+                _mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE - s2o1)),
+                _mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE - s2o1)));
             max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p0, large), p0)),
                                    _mm256_andnot_si256(_mm256_cmpeq_epi16(p1, large), p1));
             max = _mm256_max_epi16(_mm256_max_epi16(max, _mm256_andnot_si256(_mm256_cmpeq_epi16(p2, large), p2)),
@@ -1080,7 +1084,7 @@ static void svt_cdef_filter_block_8xn_8_avx2(uint8_t* dst, int32_t dstride, cons
 
         // res = row + ((sum - (sum < 0) + 8) >> 4)
         sum                            = _mm256_add_epi16(sum, _mm256_cmpgt_epi16(_mm256_setzero_si256(), sum));
-        res                            = _mm256_add_epi16(sum, duplicate_8);
+        __m256i res                    = _mm256_add_epi16(sum, duplicate_8);
         res                            = _mm256_srai_epi16(res, 4);
         res                            = _mm256_add_epi16(row, res);
         res                            = _mm256_min_epi16(_mm256_max_epi16(res, min), max);

@@ -87,7 +87,6 @@ static INLINE void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t
     const __m128i pos_to_offset_large = _mm_set1_epi8(21);
     __m128i pos_to_offset = (height == 4) ? _mm_setr_epi8(0, 1, 6, 6, 1, 6, 6, 21, 6, 6, 21, 21, 6, 21, 21, 21)
                                           : _mm_setr_epi8(0, 11, 11, 11, 11, 11, 11, 11, 6, 6, 21, 21, 6, 21, 21, 21);
-    __m128i count;
     __m128i level[5];
     int8_t* cc  = coeff_contexts;
     int32_t row = height;
@@ -96,8 +95,8 @@ static INLINE void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)cc, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -113,7 +112,6 @@ static INLINE void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t 
     const int32_t stride = 8 + TX_PAD_HOR;
     int8_t*       cc     = coeff_contexts;
     int32_t       row    = height;
-    __m128i       count;
     __m128i       level[5];
     __m128i       pos_to_offset[3];
 
@@ -133,8 +131,8 @@ static INLINE void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t 
 
     do {
         load_levels_8x2x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset[0]);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset[0]);
         _mm_storeu_si128((__m128i*)cc, count);
         pos_to_offset[0] = pos_to_offset[1];
         pos_to_offset[1] = pos_to_offset[2];
@@ -154,7 +152,6 @@ static INLINE void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
     int32_t       row    = height;
     __m128i       pos_to_offset[5];
     __m128i       pos_to_offset_large[3];
-    __m128i       count;
     __m128i       level[5];
 
     assert(!(width % 16));
@@ -186,8 +183,8 @@ static INLINE void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
 
         do {
             load_levels_16x1x5_sse2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_sse2(level);
-            count = _mm_add_epi8(count, pos_to_offset[0]);
+            __m128i count = get_coeff_contexts_kernel_sse2(level);
+            count         = _mm_add_epi8(count, pos_to_offset[0]);
             _mm_storeu_si128((__m128i*)cc, count);
             levels += 16;
             cc += 16;
@@ -226,7 +223,6 @@ static INLINE void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_
                                                 SIG_COEF_CONTEXTS_2D + 5,
                                                 SIG_COEF_CONTEXTS_2D + 10,
                                                 SIG_COEF_CONTEXTS_2D + 10);
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -234,8 +230,8 @@ static INLINE void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         levels += 4 * stride;
         coeff_contexts += 16;
@@ -263,7 +259,6 @@ static INLINE void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10);
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -271,8 +266,8 @@ static INLINE void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -301,15 +296,14 @@ static INLINE void get_8_coeff_contexts_hor(const uint8_t* levels, const int32_t
                                                 SIG_COEF_CONTEXTS_2D + 10,
                                                 SIG_COEF_CONTEXTS_2D + 10);
     int32_t       row           = height;
-    __m128i       count;
     __m128i       level[5];
 
     assert(!(height % 2));
 
     do {
         load_levels_8x2x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         levels += 2 * stride;
         coeff_contexts += 16;
@@ -338,15 +332,14 @@ static INLINE void get_8_coeff_contexts_ver(const uint8_t* levels, const int32_t
                                                       SIG_COEF_CONTEXTS_2D + 5,
                                                       SIG_COEF_CONTEXTS_2D + 5);
     int32_t       row                 = height;
-    __m128i       count;
     __m128i       level[5];
 
     assert(!(height % 2));
 
     do {
         load_levels_8x2x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 2 * stride;
@@ -374,7 +367,6 @@ static INLINE void get_16n_coeff_contexts_hor(const uint8_t* levels, const int32
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10);
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -401,8 +393,8 @@ static INLINE void get_16n_coeff_contexts_hor(const uint8_t* levels, const int32
 
         do {
             load_levels_16x1x5_sse2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_sse2(level);
-            count = _mm_add_epi8(count, pos_to_offset);
+            __m128i count = get_coeff_contexts_kernel_sse2(level);
+            count         = _mm_add_epi8(count, pos_to_offset);
             _mm_storeu_si128((__m128i*)coeff_contexts, count);
             pos_to_offset = pos_to_offset_large;
             levels += 16;
@@ -418,7 +410,6 @@ static INLINE void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
                                               const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
     const int32_t stride = width + TX_PAD_HOR;
     __m128i       pos_to_offset[3];
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -433,8 +424,8 @@ static INLINE void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
 
         do {
             load_levels_16x1x5_sse2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_sse2(level);
-            count = _mm_add_epi8(count, pos_to_offset[0]);
+            __m128i count = get_coeff_contexts_kernel_sse2(level);
+            count         = _mm_add_epi8(count, pos_to_offset[0]);
             _mm_storeu_si128((__m128i*)coeff_contexts, count);
             levels += 16;
             coeff_contexts += 16;

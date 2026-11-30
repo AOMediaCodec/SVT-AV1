@@ -2447,10 +2447,10 @@ static INLINE uint16_t highbd_clip_pixel_add(uint16_t dest, TranHigh trans, int3
 }
 
 void svt_av1_round_shift_array_c(int32_t* arr, int32_t size, int32_t bit) {
-    int32_t i;
     if (bit == 0) {
         return;
     } else {
+        int32_t i;
         if (bit > 0) {
             for (i = 0; i < size; i++) {
                 arr[i] = round_shift(arr[i], bit);

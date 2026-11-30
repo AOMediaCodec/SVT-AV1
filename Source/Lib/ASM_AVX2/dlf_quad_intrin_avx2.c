@@ -97,7 +97,6 @@ void svt_aom_lpf_horizontal_6_quad_avx2(unsigned char* s, int p, const unsigned 
         __m128i filt;
         __m128i work_a;
         __m128i filter1, filter2;
-        __m128i flat_p1, flat_p0, flat_q0, flat_q1;
 
         filt   = _mm_and_si128(_mm_subs_epi8(ps1, qs1), hev);
         work_a = _mm_subs_epi8(qs0, ps0);
@@ -154,38 +153,38 @@ void svt_aom_lpf_horizontal_6_quad_avx2(unsigned char* s, int p, const unsigned 
             q256_1 = _mm256_shuffle_epi8(q256_1, filter);
             q256_2 = _mm256_shuffle_epi8(q256_2, filter);
 
-            pixetFilter = _mm256_slli_epi16(_mm256_add_epi16(p256_2, _mm256_add_epi16(p256_1, p256_0)), 1);
-            pixetFilter = _mm256_add_epi16(pixetFilter, _mm256_add_epi16(p256_2, q256_0));
-            pixetFilter = _mm256_add_epi16(four, pixetFilter);
-            res         = _mm256_srli_epi16(pixetFilter, 3);
-            flat_p1     = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
-            p1          = _mm_andnot_si128(flat, ps1);
-            flat_p1     = _mm_and_si128(flat, flat_p1);
-            p1          = _mm_or_si128(flat_p1, p1);
+            pixetFilter     = _mm256_slli_epi16(_mm256_add_epi16(p256_2, _mm256_add_epi16(p256_1, p256_0)), 1);
+            pixetFilter     = _mm256_add_epi16(pixetFilter, _mm256_add_epi16(p256_2, q256_0));
+            pixetFilter     = _mm256_add_epi16(four, pixetFilter);
+            res             = _mm256_srli_epi16(pixetFilter, 3);
+            __m128i flat_p1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
+            p1              = _mm_andnot_si128(flat, ps1);
+            flat_p1         = _mm_and_si128(flat, flat_p1);
+            p1              = _mm_or_si128(flat_p1, p1);
 
-            add         = _mm256_add_epi16(_mm256_sub_epi16(q256_1, p256_2), _mm256_sub_epi16(q256_0, p256_2));
-            pixetFilter = _mm256_add_epi16(pixetFilter, add);
-            res         = _mm256_srli_epi16(pixetFilter, 3);
-            flat_p0     = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
-            p0          = _mm_andnot_si128(flat, ps0);
-            flat_p0     = _mm_and_si128(flat, flat_p0);
-            p0          = _mm_or_si128(flat_p0, p0);
+            add             = _mm256_add_epi16(_mm256_sub_epi16(q256_1, p256_2), _mm256_sub_epi16(q256_0, p256_2));
+            pixetFilter     = _mm256_add_epi16(pixetFilter, add);
+            res             = _mm256_srli_epi16(pixetFilter, 3);
+            __m128i flat_p0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
+            p0              = _mm_andnot_si128(flat, ps0);
+            flat_p0         = _mm_and_si128(flat, flat_p0);
+            p0              = _mm_or_si128(flat_p0, p0);
 
-            add         = _mm256_add_epi16(_mm256_sub_epi16(q256_2, p256_2), _mm256_sub_epi16(q256_1, p256_1));
-            pixetFilter = _mm256_add_epi16(pixetFilter, add);
-            res         = _mm256_srli_epi16(pixetFilter, 3);
-            flat_q0     = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
-            q0          = _mm_andnot_si128(flat, qs0);
-            flat_q0     = _mm_and_si128(flat, flat_q0);
-            q0          = _mm_or_si128(flat_q0, q0);
+            add             = _mm256_add_epi16(_mm256_sub_epi16(q256_2, p256_2), _mm256_sub_epi16(q256_1, p256_1));
+            pixetFilter     = _mm256_add_epi16(pixetFilter, add);
+            res             = _mm256_srli_epi16(pixetFilter, 3);
+            __m128i flat_q0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
+            q0              = _mm_andnot_si128(flat, qs0);
+            flat_q0         = _mm_and_si128(flat, flat_q0);
+            q0              = _mm_or_si128(flat_q0, q0);
 
-            add         = _mm256_add_epi16(_mm256_sub_epi16(q256_2, p256_1), _mm256_sub_epi16(q256_2, p256_0));
-            pixetFilter = _mm256_add_epi16(pixetFilter, add);
-            res         = _mm256_srli_epi16(pixetFilter, 3);
-            flat_q1     = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
-            q1          = _mm_andnot_si128(flat, qs1);
-            flat_q1     = _mm_and_si128(flat, flat_q1);
-            q1          = _mm_or_si128(flat_q1, q1);
+            add             = _mm256_add_epi16(_mm256_sub_epi16(q256_2, p256_1), _mm256_sub_epi16(q256_2, p256_0));
+            pixetFilter     = _mm256_add_epi16(pixetFilter, add);
+            res             = _mm256_srli_epi16(pixetFilter, 3);
+            __m128i flat_q1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), 168));
+            q1              = _mm_andnot_si128(flat, qs1);
+            flat_q1         = _mm_and_si128(flat, flat_q1);
+            q1              = _mm_or_si128(flat_q1, q1);
 
             _mm_storeu_si128((__m128i*)(s - 3 * p), p2);
             _mm_storeu_si128((__m128i*)(s - 2 * p), p1);
@@ -286,7 +285,6 @@ void svt_aom_lpf_horizontal_8_quad_avx2(unsigned char* s, int p, const unsigned 
         __m128i filt;
         __m128i work_a;
         __m128i filter1, filter2;
-        __m128i flat_p2, flat_p1, flat_p0, flat_q0, flat_q1, flat_q2;
 
         filt   = _mm_and_si128(_mm_subs_epi8(ps1, qs1), hev);
         work_a = _mm_subs_epi8(qs0, ps0);
@@ -356,49 +354,49 @@ void svt_aom_lpf_horizontal_8_quad_avx2(unsigned char* s, int p, const unsigned 
 
             pixetFilter_p2p1p0 = _mm256_add_epi16(pixetFilter_p2p1p0, p256_3);
             res_p              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_p2p1p0, p256_0), 3);
-            flat_p0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
-            p0      = _mm_andnot_si128(flat, ps0);
-            flat_p0 = _mm_and_si128(flat, flat_p0);
-            p0      = _mm_or_si128(flat_p0, p0);
+            __m128i flat_p0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
+            p0              = _mm_andnot_si128(flat, ps0);
+            flat_p0         = _mm_and_si128(flat, flat_p0);
+            p0              = _mm_or_si128(flat_p0, p0);
 
             pixetFilter_q2q1q0 = _mm256_add_epi16(pixetFilter_q2q1q0, q256_3);
             res_q              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_q2q1q0, q256_0), 3);
-            flat_q0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
-            q0      = _mm_andnot_si128(flat, qs0);
-            flat_q0 = _mm_and_si128(flat, flat_q0);
-            q0      = _mm_or_si128(flat_q0, q0);
+            __m128i flat_q0 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
+            q0              = _mm_andnot_si128(flat, qs0);
+            flat_q0         = _mm_and_si128(flat, flat_q0);
+            q0              = _mm_or_si128(flat_q0, q0);
 
             sum_p              = _mm256_sub_epi16(p256_3, q256_2);
             pixetFilter_p2p1p0 = _mm256_add_epi16(pixetFilter_p2p1p0, sum_p);
             res_p              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_p2p1p0, p256_1), 3);
-            flat_p1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
-            p1      = _mm_andnot_si128(flat, ps1);
-            flat_p1 = _mm_and_si128(flat, flat_p1);
-            p1      = _mm_or_si128(flat_p1, p1);
+            __m128i flat_p1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
+            p1              = _mm_andnot_si128(flat, ps1);
+            flat_p1         = _mm_and_si128(flat, flat_p1);
+            p1              = _mm_or_si128(flat_p1, p1);
 
             sum_q              = _mm256_sub_epi16(q256_3, p256_2);
             pixetFilter_q2q1q0 = _mm256_add_epi16(pixetFilter_q2q1q0, sum_q);
             res_q              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_q2q1q0, q256_1), 3);
-            flat_q1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
-            q1      = _mm_andnot_si128(flat, qs1);
-            flat_q1 = _mm_and_si128(flat, flat_q1);
-            q1      = _mm_or_si128(flat_q1, q1);
+            __m128i flat_q1 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
+            q1              = _mm_andnot_si128(flat, qs1);
+            flat_q1         = _mm_and_si128(flat, flat_q1);
+            q1              = _mm_or_si128(flat_q1, q1);
 
             sum_p              = _mm256_sub_epi16(p256_3, q256_1);
             pixetFilter_p2p1p0 = _mm256_add_epi16(pixetFilter_p2p1p0, sum_p);
             res_p              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_p2p1p0, p256_2), 3);
-            flat_p2 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
-            p2      = _mm_andnot_si128(flat, p2);
-            flat_p2 = _mm_and_si128(flat, flat_p2);
-            p2      = _mm_or_si128(flat_p2, p2);
+            __m128i flat_p2 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_p, res_p), 168));
+            p2              = _mm_andnot_si128(flat, p2);
+            flat_p2         = _mm_and_si128(flat, flat_p2);
+            p2              = _mm_or_si128(flat_p2, p2);
 
             sum_q              = _mm256_sub_epi16(q256_3, p256_1);
             pixetFilter_q2q1q0 = _mm256_add_epi16(pixetFilter_q2q1q0, sum_q);
             res_q              = _mm256_srli_epi16(_mm256_add_epi16(pixetFilter_q2q1q0, q256_2), 3);
-            flat_q2 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
-            q2      = _mm_andnot_si128(flat, q2);
-            flat_q2 = _mm_and_si128(flat, flat_q2);
-            q2      = _mm_or_si128(flat_q2, q2);
+            __m128i flat_q2 = _mm256_castsi256_si128(_mm256_permute4x64_epi64(_mm256_packus_epi16(res_q, res_q), 168));
+            q2              = _mm_andnot_si128(flat, q2);
+            flat_q2         = _mm_and_si128(flat, flat_q2);
+            q2              = _mm_or_si128(flat_q2, q2);
 
             _mm_storeu_si128((__m128i*)(s - 3 * p), p2);
             _mm_storeu_si128((__m128i*)(s - 2 * p), p1);

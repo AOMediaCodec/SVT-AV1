@@ -1075,9 +1075,8 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
             const int allow_hp = pcs->ppcs->frm_hdr.force_integer_mv ? MV_SUBPEL_NONE
                                                                      : pcs->ppcs->frm_hdr.allow_high_precision_mv;
             if (new_mv) {
-                Mv ref_mv;
                 for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
-                    ref_mv = blk_ptr->predmv[ref];
+                    Mv ref_mv = blk_ptr->predmv[ref];
                     av1_update_mv_stats(mbmi->block_mi.mv[ref], ref_mv, &fc->nmvc, allow_hp);
                 }
             } else if (mbmi->block_mi.mode == NEAREST_NEWMV || mbmi->block_mi.mode == NEAR_NEWMV) {

@@ -287,13 +287,13 @@ unsigned int svt_aom_sub_pixel_variance32xh_avx2(const uint8_t* src, int src_str
             }
             // x_offset = 4  and y_offset = 4
         } else if (y_offset == 4) {
-            __m256i src_next_reg, src_avg;
+            __m256i src_next_reg;
             // load source and another source starting from the next
             // following byte
             src_reg = _mm256_loadu_si256((__m256i const*)(src));
             AVG_NEXT_SRC(src_reg, 1)
             for (i = 0; i < height; i++) {
-                src_avg = src_reg;
+                __m256i src_avg = src_reg;
                 src += src_stride;
                 LOAD_SRC_DST
                 AVG_NEXT_SRC(src_reg, 1)
@@ -307,7 +307,7 @@ unsigned int svt_aom_sub_pixel_variance32xh_avx2(const uint8_t* src, int src_str
             }
             // x_offset = 4  and y_offset = bilin interpolation
         } else {
-            __m256i filter, pw8, src_next_reg, src_avg;
+            __m256i filter, pw8, src_next_reg;
             y_offset <<= 5;
             filter = _mm256_load_si256((__m256i const*)(bilinear_filters_avx2 + y_offset));
             pw8    = _mm256_set1_epi16(8);
@@ -317,7 +317,7 @@ unsigned int svt_aom_sub_pixel_variance32xh_avx2(const uint8_t* src, int src_str
             AVG_NEXT_SRC(src_reg, 1)
             for (i = 0; i < height; i++) {
                 // save current source average
-                src_avg = src_reg;
+                __m256i src_avg = src_reg;
                 src += src_stride;
                 LOAD_SRC_DST
                 AVG_NEXT_SRC(src_reg, 1)
@@ -438,8 +438,8 @@ unsigned int svt_aom_sub_pixel_variance16xh_avx2(const uint8_t* src, int src_str
             }
             // x_offset = 0 and y_offset = 4
         } else if (y_offset == 4) {
-            __m256i src_next_reg;
             for (i = 0; i < height; i += 2) {
+                __m256i src_next_reg;
                 LOAD_SRC_DST_INSERT(src_stride, dst_stride)
                 AVG_NEXT_SRC_INSERT(src_reg, src_stride)
                 // expend each byte to 2 bytes
@@ -466,8 +466,8 @@ unsigned int svt_aom_sub_pixel_variance16xh_avx2(const uint8_t* src, int src_str
         // x_offset = 4  and y_offset = 0
     } else if (x_offset == 4) {
         if (y_offset == 0) {
-            __m256i src_next_reg;
             for (i = 0; i < height; i += 2) {
+                __m256i src_next_reg;
                 LOAD_SRC_NEXT_BYTE_INSERT
                 LOAD_DST_INSERT
                 /* average between current and next stride source */
@@ -480,16 +480,16 @@ unsigned int svt_aom_sub_pixel_variance16xh_avx2(const uint8_t* src, int src_str
             }
             // x_offset = 4  and y_offset = 4
         } else if (y_offset == 4) {
-            __m256i src_next_reg, src_avg, src_temp;
+            __m256i src_next_reg, src_avg;
             // load and insert source and next row source
             LOAD_SRC_NEXT_BYTE_INSERT
             src_avg = _mm256_avg_epu8(src_reg, src_next_reg);
             src += src_stride << 1;
             for (i = 0; i < height - 2; i += 2) {
                 LOAD_SRC_NEXT_BYTE_INSERT
-                src_next_reg = _mm256_avg_epu8(src_reg, src_next_reg);
-                src_temp     = _mm256_permute2x128_si256(src_avg, src_next_reg, 0x21);
-                src_temp     = _mm256_avg_epu8(src_avg, src_temp);
+                src_next_reg     = _mm256_avg_epu8(src_reg, src_next_reg);
+                __m256i src_temp = _mm256_permute2x128_si256(src_avg, src_next_reg, 0x21);
+                src_temp         = _mm256_avg_epu8(src_avg, src_temp);
                 LOAD_DST_INSERT
                 // expand each byte to 2 bytes
                 MERGE_WITH_SRC(src_temp, zero_reg)
@@ -510,7 +510,7 @@ unsigned int svt_aom_sub_pixel_variance16xh_avx2(const uint8_t* src, int src_str
             CALC_SUM_SSE_INSIDE_LOOP
         } else {
             // x_offset = 4  and y_offset = bilin interpolation
-            __m256i filter, pw8, src_next_reg, src_avg, src_temp;
+            __m256i filter, pw8, src_next_reg, src_avg;
             y_offset <<= 5;
             filter = _mm256_load_si256((__m256i const*)(bilinear_filters_avx2 + y_offset));
             pw8    = _mm256_set1_epi16(8);
@@ -520,8 +520,8 @@ unsigned int svt_aom_sub_pixel_variance16xh_avx2(const uint8_t* src, int src_str
             src += src_stride << 1;
             for (i = 0; i < height - 2; i += 2) {
                 LOAD_SRC_NEXT_BYTE_INSERT
-                src_next_reg = _mm256_avg_epu8(src_reg, src_next_reg);
-                src_temp     = _mm256_permute2x128_si256(src_avg, src_next_reg, 0x21);
+                src_next_reg     = _mm256_avg_epu8(src_reg, src_next_reg);
+                __m256i src_temp = _mm256_permute2x128_si256(src_avg, src_next_reg, 0x21);
                 LOAD_DST_INSERT
                 MERGE_WITH_SRC(src_avg, src_temp)
                 // save current source average

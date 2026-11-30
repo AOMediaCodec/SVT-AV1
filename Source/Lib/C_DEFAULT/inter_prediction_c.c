@@ -16,12 +16,12 @@ static void diffwtd_mask_d16(uint8_t* mask, int which_inverse, int mask_base, co
                              int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
                              ConvolveParams* conv_params, int bd) {
     int round = 2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1 + (bd - 8);
-    int i, j, m, diff;
+    int i, j;
     for (i = 0; i < h; ++i) {
         for (j = 0; j < w; ++j) {
-            diff            = abs(src0[i * src0_stride + j] - src1[i * src1_stride + j]);
+            int diff        = abs(src0[i * src0_stride + j] - src1[i * src1_stride + j]);
             diff            = ROUND_POWER_OF_TWO(diff, round);
-            m               = clamp(mask_base + (diff / DIFF_FACTOR), 0, AOM_BLEND_A64_MAX_ALPHA);
+            int m           = clamp(mask_base + (diff / DIFF_FACTOR), 0, AOM_BLEND_A64_MAX_ALPHA);
             mask[i * w + j] = which_inverse ? AOM_BLEND_A64_MAX_ALPHA - m : m;
         }
     }

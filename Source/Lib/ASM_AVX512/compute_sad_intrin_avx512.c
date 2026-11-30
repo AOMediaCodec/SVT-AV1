@@ -2092,7 +2092,7 @@ void svt_sad_loop_kernel_avx512_intrin(uint8_t*  src, // input parameter, source
     const uint8_t *s, *r;
     int32_t        best_x = *x_search_center, best_y = *y_search_center;
     uint32_t       best_s = 0xffffff;
-    int32_t        x, y;
+    int32_t        y;
     uint32_t       h;
 
     // The AVX512 odd-height tail overcounts SADs. Dispatch to the AVX2 implementation.
@@ -3441,6 +3441,7 @@ void svt_sad_loop_kernel_avx512_intrin(uint8_t*  src, // input parameter, source
             return;
         }
     } else {
+        int32_t        x;
         const uint32_t leftover = search_area_width & 7;
         __m128i        mask128;
         __m256i        mask256;

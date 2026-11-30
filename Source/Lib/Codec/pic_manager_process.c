@@ -176,9 +176,8 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs);
   return NULL if not found.
 */
 ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc) {
-    ReferenceQueueEntry* ref_pic_entry = NULL;
     for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
-        ref_pic_entry = enc_ctx->ref_pic_list[i];
+        ReferenceQueueEntry* ref_pic_entry = enc_ctx->ref_pic_list[i];
         if (ref_pic_entry->is_valid && ref_pic_entry->picture_number == ref_poc) {
             return ref_pic_entry;
         }

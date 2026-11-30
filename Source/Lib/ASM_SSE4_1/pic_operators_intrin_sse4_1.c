@@ -255,16 +255,14 @@ uint64_t svt_full_distortion_kernel16_bits_sse4_1(uint8_t* input, uint32_t input
 SIMD_INLINE void residual_kernel4_sse4_1(const uint8_t* input, const uint32_t input_stride, const uint8_t* pred,
                                          const uint32_t pred_stride, int16_t* residual, const uint32_t residual_stride,
                                          const uint32_t area_height) {
-    __m128i in, pr;
-
     const __m128i zero = _mm_setzero_si128();
     uint32_t      y    = area_height;
 
     do {
-        in = _mm_cvtsi32_si128(*(int32_t*)(input + 0 * input_stride));
-        in = _mm_insert_epi32(in, *(int32_t*)(input + 1 * input_stride), 1);
-        pr = _mm_cvtsi32_si128(*(int32_t*)(pred + 0 * pred_stride));
-        pr = _mm_insert_epi32(pr, *(int32_t*)(pred + 1 * pred_stride), 1);
+        __m128i in = _mm_cvtsi32_si128(*(int32_t*)(input + 0 * input_stride));
+        in         = _mm_insert_epi32(in, *(int32_t*)(input + 1 * input_stride), 1);
+        __m128i pr = _mm_cvtsi32_si128(*(int32_t*)(pred + 0 * pred_stride));
+        pr         = _mm_insert_epi32(pr, *(int32_t*)(pred + 1 * pred_stride), 1);
 
         const __m128i in_lo = _mm_unpacklo_epi8(in, zero);
         const __m128i pr_lo = _mm_unpacklo_epi8(pr, zero);
@@ -514,41 +512,41 @@ static INLINE void unpack_and_2bcompress_32_sse(uint16_t* in16b_buffer, uint8_t*
                                                 uint32_t width_rep) {
     __m128i ymm_00ff = _mm_set1_epi16(0x00FF);
     __m128i msk_2b   = _mm_set1_epi16(0x0003); //0000.0000.0000.0011
-    __m128i in1, in2, out8_u8;
-    __m128i tmp_2b1, tmp_2b2, tmp_2b;
-    __m128i ext0, ext1, ext2, ext3, ext0123;
     __m128i msk0, msk1, msk2;
 
     msk0 = _mm_set1_epi32(0x000000C0); //1100.0000
     msk1 = _mm_set1_epi32(0x00000030); //0011.0000
     msk2 = _mm_set1_epi32(0x0000000C); //0000.1100
     for (uint32_t w = 0; w < width_rep; w++) {
-        in1 = _mm_loadu_si128((__m128i*)(in16b_buffer + w * 16));
-        in2 = _mm_loadu_si128((__m128i*)(in16b_buffer + w * 16 + 8));
+        __m128i in1 = _mm_loadu_si128((__m128i*)(in16b_buffer + w * 16));
+        __m128i in2 = _mm_loadu_si128((__m128i*)(in16b_buffer + w * 16 + 8));
 
-        tmp_2b1 = _mm_and_si128(in1, msk_2b); //0000.0011.1111.1111 -> 0000.0000.0000.0011
-        tmp_2b2 = _mm_and_si128(in2, msk_2b);
-        tmp_2b  = _mm_packus_epi16(tmp_2b1, tmp_2b2);
+        __m128i tmp_2b1 = _mm_and_si128(in1, msk_2b); //0000.0011.1111.1111 -> 0000.0000.0000.0011
+        __m128i tmp_2b2 = _mm_and_si128(in2, msk_2b);
+        __m128i tmp_2b  = _mm_packus_epi16(tmp_2b1, tmp_2b2);
 
-        ext0 = _mm_srli_epi32(
+        __m128i ext0 = _mm_srli_epi32(
             tmp_2b,
             3 * 8); //0000.0011.0000.0000.0000.0000.0000.0000 -> 0000.0000.0000.0000.0000.0000.0000.0011
-        ext1 = _mm_and_si128(_mm_srli_epi32(tmp_2b, 1 * 8 + 6),
-                             msk2); //0000.0000.0000.0011.0000.0000.0000.0000 -> 0000.0000.0000.0000.0000.0000.0000.1100
-        ext2 = _mm_and_si128(_mm_srli_epi32(tmp_2b, 4),
-                             msk1); //0000.0000.0000.0000.0000.0011.0000.0000 -> 0000.0000.0000.0000.0000.0000.0011.0000
-        ext3 = _mm_and_si128(_mm_slli_epi32(tmp_2b, 6),
-                             msk0); //0000.0000.0000.0000.0000.0000.0000.0011 -> 0000.0000.0000.0000.0000.0000.1100.0000
-        ext0123 = _mm_or_si128(_mm_or_si128(ext0, ext1),
-                               _mm_or_si128(ext2, ext3)); //0000.0000.0000.0000.0000.0000.1111.1111
+        __m128i ext1 = _mm_and_si128(
+            _mm_srli_epi32(tmp_2b, 1 * 8 + 6),
+            msk2); //0000.0000.0000.0011.0000.0000.0000.0000 -> 0000.0000.0000.0000.0000.0000.0000.1100
+        __m128i ext2 = _mm_and_si128(
+            _mm_srli_epi32(tmp_2b, 4),
+            msk1); //0000.0000.0000.0000.0000.0011.0000.0000 -> 0000.0000.0000.0000.0000.0000.0011.0000
+        __m128i ext3 = _mm_and_si128(
+            _mm_slli_epi32(tmp_2b, 6),
+            msk0); //0000.0000.0000.0000.0000.0000.0000.0011 -> 0000.0000.0000.0000.0000.0000.1100.0000
+        __m128i ext0123 = _mm_or_si128(_mm_or_si128(ext0, ext1),
+                                       _mm_or_si128(ext2, ext3)); //0000.0000.0000.0000.0000.0000.1111.1111
 
         ext0123 = _mm_packus_epi32(ext0123, ext0123);
         ext0123 = _mm_packus_epi16(ext0123, ext0123);
 
         (void)(*(int*)(out2b_buffer + w * 4) = _mm_cvtsi128_si32((ext0123)));
 
-        out8_u8 = _mm_packus_epi16(_mm_and_si128(_mm_srli_epi16(in1, 2), ymm_00ff),
-                                   _mm_and_si128(_mm_srli_epi16(in2, 2), ymm_00ff));
+        __m128i out8_u8 = _mm_packus_epi16(_mm_and_si128(_mm_srli_epi16(in1, 2), ymm_00ff),
+                                           _mm_and_si128(_mm_srli_epi16(in2, 2), ymm_00ff));
         /*If we assume that in16b_buffer is 10bit max, then we can do:
         out8_u8 = _mm256_packus_epi16(_mm256_srli_epi16(in1, 2),
                                               _mm256_srli_epi16(in2, 2));
@@ -660,9 +658,7 @@ static INLINE void compressed_packmsb_32x2h(uint8_t* in8_bit_buffer, uint32_t in
                                             uint32_t inn_stride, uint16_t* out16_bit_buffer, uint32_t out_stride,
                                             uint32_t height) {
     uint32_t y;
-    __m128i  in_8_bit0, in_8_bit1, in_8_bit2, in_8_bit3, concat0, concat1, concat2, concat3;
 
-    __m128i in_2_bit, ext0, ext1, ext2, ext3, ext01, ext23, ext01h, ext23h, ext0_15, ext16_31, ext32_47, ext48_63;
     __m128i msk0;
 
     msk0 = _mm_set1_epi8((int8_t)0xC0); //1100.000
@@ -670,34 +666,34 @@ static INLINE void compressed_packmsb_32x2h(uint8_t* in8_bit_buffer, uint32_t in
     //processing 2 lines for chroma
     for (y = 0; y < height; y += 2) {
         //2 Lines Stored in 1D format-Could be replaced by 2 _mm_loadl_epi64
-        in_2_bit = _mm_unpacklo_epi64(_mm_loadl_epi64((__m128i*)inn_bit_buffer),
-                                      _mm_loadl_epi64((__m128i*)(inn_bit_buffer + inn_stride)));
+        __m128i in_2_bit = _mm_unpacklo_epi64(_mm_loadl_epi64((__m128i*)inn_bit_buffer),
+                                              _mm_loadl_epi64((__m128i*)(inn_bit_buffer + inn_stride)));
 
-        ext0 = _mm_and_si128(in_2_bit, msk0);
-        ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk0);
-        ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk0);
-        ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk0);
+        __m128i ext0 = _mm_and_si128(in_2_bit, msk0);
+        __m128i ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk0);
+        __m128i ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk0);
+        __m128i ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk0);
 
-        ext01    = _mm_unpacklo_epi8(ext0, ext1);
-        ext23    = _mm_unpacklo_epi8(ext2, ext3);
-        ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
-        ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
+        __m128i ext01    = _mm_unpacklo_epi8(ext0, ext1);
+        __m128i ext23    = _mm_unpacklo_epi8(ext2, ext3);
+        __m128i ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
+        __m128i ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
 
-        ext01h   = _mm_unpackhi_epi8(ext0, ext1);
-        ext23h   = _mm_unpackhi_epi8(ext2, ext3);
-        ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
-        ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
+        __m128i ext01h   = _mm_unpackhi_epi8(ext0, ext1);
+        __m128i ext23h   = _mm_unpackhi_epi8(ext2, ext3);
+        __m128i ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
+        __m128i ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
 
-        in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
-        in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
-        in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + in8_stride));
-        in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + in8_stride + 16));
+        __m128i in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
+        __m128i in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
+        __m128i in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + in8_stride));
+        __m128i in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + in8_stride + 16));
 
         //(out_pixel | n_bit_pixel) concatenation is done with unpacklo_epi8 and unpackhi_epi8
-        concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
-        concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
-        concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
-        concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
 
         _mm_storeu_si128((__m128i*)out16_bit_buffer, concat0);
         _mm_storeu_si128((__m128i*)(out16_bit_buffer + 8), concat1);
@@ -725,43 +721,40 @@ static INLINE void compressed_packmsb_64xh(uint8_t* in8_bit_buffer, uint32_t in8
                                            uint32_t inn_stride, uint16_t* out16_bit_buffer, uint32_t out_stride,
                                            uint32_t height) {
     uint32_t y;
-    __m128i  in_8_bit0, in_8_bit1, in_8_bit2, in_8_bit3;
-    __m128i  concat0, concat1, concat2, concat3;
 
-    __m128i in_2_bit, ext0, ext1, ext2, ext3, ext01, ext23, ext01h, ext23h, ext0_15, ext16_31, ext32_47, ext48_63;
     __m128i msk;
 
     msk = _mm_set1_epi8((int8_t)0xC0); //1100.000
 
     //One row per iter
     for (y = 0; y < height; y++) {
-        in_2_bit = _mm_loadu_si128((__m128i*)inn_bit_buffer);
+        __m128i in_2_bit = _mm_loadu_si128((__m128i*)inn_bit_buffer);
 
-        ext0 = _mm_and_si128(in_2_bit, msk);
-        ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk);
-        ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk);
-        ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk);
+        __m128i ext0 = _mm_and_si128(in_2_bit, msk);
+        __m128i ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk);
+        __m128i ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk);
+        __m128i ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk);
 
-        ext01    = _mm_unpacklo_epi8(ext0, ext1);
-        ext23    = _mm_unpacklo_epi8(ext2, ext3);
-        ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
-        ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
+        __m128i ext01    = _mm_unpacklo_epi8(ext0, ext1);
+        __m128i ext23    = _mm_unpacklo_epi8(ext2, ext3);
+        __m128i ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
+        __m128i ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
 
-        ext01h   = _mm_unpackhi_epi8(ext0, ext1);
-        ext23h   = _mm_unpackhi_epi8(ext2, ext3);
-        ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
-        ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
+        __m128i ext01h   = _mm_unpackhi_epi8(ext0, ext1);
+        __m128i ext23h   = _mm_unpackhi_epi8(ext2, ext3);
+        __m128i ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
+        __m128i ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
 
-        in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
-        in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
-        in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 32));
-        in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 48));
+        __m128i in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
+        __m128i in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
+        __m128i in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 32));
+        __m128i in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 48));
 
         //(out_pixel | n_bit_pixel) concatenation
-        concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
-        concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
-        concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
-        concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
 
         _mm_storeu_si128((__m128i*)out16_bit_buffer, concat0);
         _mm_storeu_si128((__m128i*)(out16_bit_buffer + 8), concat1);
@@ -787,43 +780,39 @@ static INLINE void compressed_packmsb_64xh(uint8_t* in8_bit_buffer, uint32_t in8
 
 static INLINE void compressed_packmsb_64(uint8_t* in8_bit_buffer, uint8_t* inn_bit_buffer, uint16_t* out16_bit_buffer,
                                          uint32_t width_rep) {
-    __m128i in_8_bit0, in_8_bit1, in_8_bit2, in_8_bit3;
-    __m128i concat0, concat1, concat2, concat3;
-
-    __m128i in_2_bit, ext0, ext1, ext2, ext3, ext01, ext23, ext01h, ext23h, ext0_15, ext16_31, ext32_47, ext48_63;
     __m128i msk;
 
     msk = _mm_set1_epi8((int8_t)0xC0); //1100.000
 
     //One row per iter
     for (uint32_t w = 0; w < width_rep; w++) {
-        in_2_bit = _mm_loadu_si128((__m128i*)inn_bit_buffer);
+        __m128i in_2_bit = _mm_loadu_si128((__m128i*)inn_bit_buffer);
 
-        ext0 = _mm_and_si128(in_2_bit, msk);
-        ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk);
-        ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk);
-        ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk);
+        __m128i ext0 = _mm_and_si128(in_2_bit, msk);
+        __m128i ext1 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 2), msk);
+        __m128i ext2 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 4), msk);
+        __m128i ext3 = _mm_and_si128(_mm_slli_epi16(in_2_bit, 6), msk);
 
-        ext01    = _mm_unpacklo_epi8(ext0, ext1);
-        ext23    = _mm_unpacklo_epi8(ext2, ext3);
-        ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
-        ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
+        __m128i ext01    = _mm_unpacklo_epi8(ext0, ext1);
+        __m128i ext23    = _mm_unpacklo_epi8(ext2, ext3);
+        __m128i ext0_15  = _mm_unpacklo_epi16(ext01, ext23);
+        __m128i ext16_31 = _mm_unpackhi_epi16(ext01, ext23);
 
-        ext01h   = _mm_unpackhi_epi8(ext0, ext1);
-        ext23h   = _mm_unpackhi_epi8(ext2, ext3);
-        ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
-        ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
+        __m128i ext01h   = _mm_unpackhi_epi8(ext0, ext1);
+        __m128i ext23h   = _mm_unpackhi_epi8(ext2, ext3);
+        __m128i ext32_47 = _mm_unpacklo_epi16(ext01h, ext23h);
+        __m128i ext48_63 = _mm_unpackhi_epi16(ext01h, ext23h);
 
-        in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
-        in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
-        in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 32));
-        in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 48));
+        __m128i in_8_bit0 = _mm_loadu_si128((__m128i*)in8_bit_buffer);
+        __m128i in_8_bit1 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 16));
+        __m128i in_8_bit2 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 32));
+        __m128i in_8_bit3 = _mm_loadu_si128((__m128i*)(in8_bit_buffer + 48));
 
         //(out_pixel | n_bit_pixel) concatenation
-        concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
-        concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
-        concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
-        concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat0 = _mm_srli_epi16(_mm_unpacklo_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat1 = _mm_srli_epi16(_mm_unpackhi_epi8(ext0_15, in_8_bit0), 6);
+        __m128i concat2 = _mm_srli_epi16(_mm_unpacklo_epi8(ext16_31, in_8_bit1), 6);
+        __m128i concat3 = _mm_srli_epi16(_mm_unpackhi_epi8(ext16_31, in_8_bit1), 6);
 
         _mm_storeu_si128((__m128i*)out16_bit_buffer, concat0);
         _mm_storeu_si128((__m128i*)(out16_bit_buffer + 8), concat1);

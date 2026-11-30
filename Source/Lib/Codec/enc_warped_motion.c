@@ -21,8 +21,7 @@
 static int64_t warp_error(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride,
                           const uint8_t* const dst, int p_col, int p_row, int p_width, int p_height, int p_stride,
                           int subsampling_x, int subsampling_y, uint8_t chess_refn, int64_t best_error) {
-    int64_t        gm_sumerr = 0;
-    int            warp_w, warp_h;
+    int64_t        gm_sumerr     = 0;
     int            error_bsize_w = AOMMIN(p_width, WARP_ERROR_BLOCK);
     int            error_bsize_h = AOMMIN(p_height, WARP_ERROR_BLOCK);
     uint8_t        tmp[WARP_ERROR_BLOCK * WARP_ERROR_BLOCK];
@@ -42,8 +41,8 @@ static int64_t warp_error(WarpedMotionParams* wm, const uint8_t* const ref, int 
         for (int j = jstart; j < p_col + p_width; j += jstep * WARP_ERROR_BLOCK) {
             // avoid warping extra 8x8 blocks in the padded region of the frame
             // when p_width and p_height are not multiples of WARP_ERROR_BLOCK
-            warp_w = AOMMIN(error_bsize_w, p_col + p_width - j);
-            warp_h = AOMMIN(error_bsize_h, p_row + p_height - i);
+            int warp_w = AOMMIN(error_bsize_w, p_col + p_width - j);
+            int warp_h = AOMMIN(error_bsize_h, p_row + p_height - i);
             svt_warp_plane(wm,
                            ref,
                            width,
