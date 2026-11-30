@@ -3300,6 +3300,14 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             qp_scale_factor                         = 4;
             break;
         }
+        const ResolutionRange input_resolution = pcs->ppcs->input_resolution;
+        if (pcs->scs->static_config.rtc &&
+            (input_resolution <= INPUT_SIZE_240p_RANGE ||
+             (input_resolution <= INPUT_SIZE_360p_RANGE && SVT_ENC_MODE(pcs->enc_mode) <= ENC_M12))) {
+            disallow_below_16x16_cost_th_multiplier = 0;
+            disallow_below_32x32_cost_th_multiplier = 0;
+            disallow_below_64x64_cost_th_multiplier = 0;
+        }
         if (depth_removal_ctrls->enabled) {
             SbGeom* sb_geom = &pcs->ppcs->sb_geom[ctx->sb_index];
 
