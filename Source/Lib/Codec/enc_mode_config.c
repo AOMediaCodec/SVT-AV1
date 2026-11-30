@@ -6610,6 +6610,7 @@ static void set_cfl_ctrls(ModeDecisionContext* ctx, uint8_t cfl_level) {
 static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level) {
     MdRateEstCtrls* ctrls = &ctx->rate_est_ctrls;
 
+    ctrls->approx_coeff_rate_shift = 0;
     switch (rate_est_level) {
     case 0:
         ctrls->update_skip_ctx_dc_sign_ctx = 0;
@@ -6649,6 +6650,18 @@ static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level)
     default:
         assert(0);
         break;
+    }
+}
+
+// RTC inter frames: scale down the approximated luma coefficient rates of PD1 at the fastest presets, less so in flat
+// IPP at fine quantization
+static void set_approx_coeff_rate_shift_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx, EncMode enc_mode) {
+    if (ctx->rate_est_ctrls.coeff_rate_est_lvl == 0 && pcs->slice_type != I_SLICE) {
+        uint8_t shift = enc_mode <= ENC_M10 ? 0 : enc_mode <= ENC_M11 ? 1 : 2;
+        if (shift && pcs->ppcs->hierarchical_levels == 0 && pcs->ppcs->picture_qp < 20) {
+            shift--;
+        }
+        ctx->rate_est_ctrls.approx_coeff_rate_shift = shift;
     }
 }
 
@@ -7952,6 +7965,7 @@ void svt_aom_sig_deriv_enc_dec_light_pd1_rtc(PictureControlSet* pcs, ModeDecisio
         }
     }
     set_rate_est_ctrls(ctx, rate_est_level);
+    set_approx_coeff_rate_shift_rtc(pcs, ctx, enc_mode);
 
     // If want to turn off approximating inter rate, must ensure that the approximation is also disabled
     // at the pic level (pcs->approx_inter_rate)
@@ -8206,6 +8220,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     md_subpel_pme_controls(ctx, pcs->pme_subpel_level);
     uint8_t rate_est_level = pcs->rate_est_level;
     set_rate_est_ctrls(ctx, rate_est_level);
+    set_approx_coeff_rate_shift_rtc(pcs, ctx, enc_mode);
 
     // set at pic-level b/c feature depends on some pic-level initializations
     ctx->approx_inter_rate = pcs->approx_inter_rate;

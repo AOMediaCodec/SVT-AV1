@@ -4703,6 +4703,35 @@ static INLINE void check_dct_dct_reuse(PictureControlSet* pcs, ModeDecisionConte
 #endif
 }
 
+// Luma coefficient-rate approximations of PD1 (1/512 bit), scaled down by approx_coeff_rate_shift
+#define APPROX_LUMA_NO_COEFF_RATE 6000
+
+static INLINE uint64_t approx_luma_no_coeff_rate(const ModeDecisionContext* ctx) {
+    return APPROX_LUMA_NO_COEFF_RATE >> ctx->rate_est_ctrls.approx_coeff_rate_shift;
+}
+
+// Returns false when the rate must be estimated. Below small_eob_th (levels 0 and 2+) the rate is
+// APPROX_LUMA_NO_COEFF_RATE + 1000 * eob, otherwise (level 0) large_base + large_slope * eob.
+static bool approx_luma_coeff_rate(const ModeDecisionContext* ctx, uint32_t eob, uint32_t small_eob_th,
+                                   uint32_t large_base, uint32_t large_slope, uint64_t* rate) {
+    const uint8_t lvl = ctx->rate_est_ctrls.coeff_rate_est_lvl;
+    uint64_t      approx;
+    if ((lvl >= 2 || lvl == 0) && eob < small_eob_th) {
+        approx = APPROX_LUMA_NO_COEFF_RATE + (uint64_t)eob * 1000;
+    } else if (lvl == 0) {
+        approx = large_base + (uint64_t)eob * large_slope;
+    } else {
+        return false;
+    }
+    *rate = approx >> ctx->rate_est_ctrls.approx_coeff_rate_shift;
+#if CONFIG_ENABLE_FAST_DECODE_3
+    if (ctx->dec_cost_ctrls.enabled) {
+        *rate += svt_aom_dec_cost_eob_rate(ctx, eob);
+    }
+#endif
+    return true;
+}
+
 static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            uint32_t qindex, uint8_t tx_search_skip_flag, uint64_t* y_coeff_bits,
                            uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL]) {
@@ -5062,23 +5091,8 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                 continue;
             }
             //LUMA-ONLY
-            uint64_t th = (txbwidth * txbheight_original) >> 6;
-            if ((ctx->rate_est_ctrls.coeff_rate_est_lvl >= 2 || ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) &&
-                (eob_txt[tx_type] < (th))) {
-                y_txb_coeff_bits_txt[tx_type] = 6000 + eob_txt[tx_type] * 1000;
-#if CONFIG_ENABLE_FAST_DECODE_3
-                if (ctx->dec_cost_ctrls.enabled) {
-                    y_txb_coeff_bits_txt[tx_type] += svt_aom_dec_cost_eob_rate(ctx, eob_txt[tx_type]);
-                }
-#endif
-            } else if (ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) {
-                y_txb_coeff_bits_txt[tx_type] = 3000 + eob_txt[tx_type] * 100;
-#if CONFIG_ENABLE_FAST_DECODE_3
-                if (ctx->dec_cost_ctrls.enabled) {
-                    y_txb_coeff_bits_txt[tx_type] += svt_aom_dec_cost_eob_rate(ctx, eob_txt[tx_type]);
-                }
-#endif
-            } else {
+            const uint32_t th = (txbwidth * txbheight_original) >> 6;
+            if (!approx_luma_coeff_rate(ctx, eob_txt[tx_type], th, 3000, 100, &y_txb_coeff_bits_txt[tx_type])) {
                 svt_aom_txb_estimate_coeff_bits(ctx,
                                                 0, //allow_update_cdf,
                                                 NULL, //FRAME_CONTEXT *ec_ctx,
@@ -5682,7 +5696,7 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
         cand_bf->y_has_coeff                    = 0;
         y_full_distortion[DIST_CALC_RESIDUAL]   = 0;
         y_full_distortion[DIST_CALC_PREDICTION] = 0;
-        *y_coeff_bits                           = 6000;
+        *y_coeff_bits                           = approx_luma_no_coeff_rate(ctx);
         cand_bf->cand->transform_type[0]        = DCT_DCT;
         // For Inter blocks, transform type of chroma follows luma transfrom type
         if (is_inter_mode(cand_bf->cand->block_mi.mode)) {
@@ -5714,22 +5728,7 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
         y_full_distortion[DIST_CALC_PREDICTION] + ctx->three_quad_energy, shift);
     //LUMA-ONLY
     const uint32_t th = ((txbwidth * txbheight) >> 6);
-    if ((ctx->rate_est_ctrls.coeff_rate_est_lvl >= 2 || ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) &&
-        cand_bf->eob.y[0] < th) {
-        *y_coeff_bits = 6000 + cand_bf->eob.y[0] * 1000;
-#if CONFIG_ENABLE_FAST_DECODE_3
-        if (ctx->dec_cost_ctrls.enabled) {
-            *y_coeff_bits += svt_aom_dec_cost_eob_rate(ctx, cand_bf->eob.y[0]);
-        }
-#endif
-    } else if (ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) {
-        *y_coeff_bits = 6000 + cand_bf->eob.y[0] * 400;
-#if CONFIG_ENABLE_FAST_DECODE_3
-        if (ctx->dec_cost_ctrls.enabled) {
-            *y_coeff_bits += svt_aom_dec_cost_eob_rate(ctx, cand_bf->eob.y[0]);
-        }
-#endif
-    } else {
+    if (!approx_luma_coeff_rate(ctx, cand_bf->eob.y[0], th, 6000, 400, y_coeff_bits)) {
         svt_aom_txb_estimate_coeff_bits(ctx,
                                         0,
                                         NULL,
@@ -6076,22 +6075,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     //LUMA-ONLY
     const uint32_t th = ((tx_width * tx_height) >> 6);
-    if ((ctx->rate_est_ctrls.coeff_rate_est_lvl >= 2 || ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) &&
-        (cand_bf->eob.y[txb_itr] < th)) {
-        *y_coeff_bits = 6000 + cand_bf->eob.y[txb_itr] * 1000;
-#if CONFIG_ENABLE_FAST_DECODE_3
-        if (ctx->dec_cost_ctrls.enabled) {
-            *y_coeff_bits += svt_aom_dec_cost_eob_rate(ctx, cand_bf->eob.y[txb_itr]);
-        }
-#endif
-    } else if (ctx->rate_est_ctrls.coeff_rate_est_lvl == 0) {
-        *y_coeff_bits = 6000 + cand_bf->eob.y[txb_itr] * 400;
-#if CONFIG_ENABLE_FAST_DECODE_3
-        if (ctx->dec_cost_ctrls.enabled) {
-            *y_coeff_bits += svt_aom_dec_cost_eob_rate(ctx, cand_bf->eob.y[txb_itr]);
-        }
-#endif
-    } else {
+    if (!approx_luma_coeff_rate(ctx, cand_bf->eob.y[txb_itr], th, 6000, 400, y_coeff_bits)) {
         svt_aom_txb_estimate_coeff_bits(ctx,
                                         0, //allow_update_cdf,
                                         NULL, //FRAME_CONTEXT *ec_ctx,
@@ -6785,7 +6769,7 @@ static void full_loop_core_light_pd1(PictureControlSet* pcs, ModeDecisionContext
         cand_bf->y_has_coeff                              = 0;
         y_full_distortion[DIST_SSD][DIST_CALC_RESIDUAL]   = 0;
         y_full_distortion[DIST_SSD][DIST_CALC_PREDICTION] = 0;
-        y_coeff_bits                                      = 6000;
+        y_coeff_bits                                      = approx_luma_no_coeff_rate(ctx);
         cand_bf->cand->transform_type[0]                  = DCT_DCT;
         // For Inter blocks, transform type of chroma follows luma transfrom type
         if (is_inter_mode(cand_bf->cand->block_mi.mode)) {
