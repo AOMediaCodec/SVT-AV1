@@ -23,6 +23,8 @@
 // Kalman gain floor.
 #define RCF_FAST_CONVERGENCE_FRAMES 30
 #define RCF_FAST_CONVERGENCE_MIN_GAIN 0.7
+#define RCF_LAYER_RATE_FLAT 0.05
+#define RCF_LAYER_RATE_LAYERED 0.2
 
 // The top qindex steps below worst_quality are kept for buffer overflow: inter frames may use them only
 // while the buffer is above this share of its maximum.
@@ -451,11 +453,6 @@ static void rtc_set_rate_correction_factor(PictureParentControlSet* ppcs, double
     RATE_CONTROL* rc = &ppcs->scs->enc_ctx->rc;
     svt_block_on_mutex(rc->rc_mutex);
     rc->rcf_values[get_rcf_index(ppcs)] = rcf;
-    if (ppcs->frm_hdr.frame_type != KEY_FRAME && rc->frames_since_key < RCF_FAST_CONVERGENCE_FRAMES) {
-        for (int i = 1; i < rc->mini_qop_size + 1; ++i) {
-            rc->rcf_values[i] = rcf;
-        }
-    }
     svt_release_mutex(rc->rc_mutex);
 }
 
@@ -640,10 +637,13 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
             rc->mini_qop_size = 1 << (num_layers - 1);
             double inter_rcf  = rtc_initial_inter_rcf(pcs);
             for (int k = 0; k < rc->mini_qop_size + 1; k++) {
-                rc->rcf_values[k]   = k == 0 ? 1.0 : inter_rcf;
+                rc->rcf_values[k] = k == 0 ? 1.0 : inter_rcf;
+            }
+            for (int k = 0; k < 2; k++) {
                 rc->rcf_kalman_P[k] = 1.0; // high initial uncertainty for fast convergence
                 rc->rcf_kalman_R[k] = 0.08;
             }
+            rc->rcf_layer_rate = pcs->ppcs->hierarchical_levels == 0 ? RCF_LAYER_RATE_FLAT : RCF_LAYER_RATE_LAYERED;
             if (scs->enc_ctx->rc_cfg.mode == AOM_CBR) {
                 // just to match existent CBR
                 rc->target_size_factors[0] = rc->starting_buffer_level / (2.0 * rc->avg_frame_bandwidth);
@@ -688,6 +688,20 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
     ppcs->frm_hdr.quantization_params.base_q_idx = qindex;
 }
 
+// An inter frame moves the factors of all inter positions by its Kalman step, so they learn from every inter frame, and
+// the positions of its own virtual temporal layer by an extra rcf_layer_rate step, which tracks the bias between layers.
+static void rtc_update_inter_rate_correction_factors(PictureParentControlSet* ppcs, double innovation, double gain) {
+    RATE_CONTROL* rc    = &ppcs->scs->enc_ctx->rc;
+    const int     layer = index2tl(get_rcf_index(ppcs) - 1, rc->rc_num_layers - 1);
+    svt_block_on_mutex(rc->rc_mutex);
+    for (int k = 1; k < rc->mini_qop_size + 1; k++) {
+        const bool   same_layer = index2tl(k - 1, rc->rc_num_layers - 1) == layer;
+        const double step       = (gain + (same_layer ? rc->rcf_layer_rate : 0.0)) * innovation;
+        rc->rcf_values[k]       = fclamp(rc->rcf_values[k] * exp(step), MIN_BPB_FACTOR, MAX_BPB_FACTOR);
+    }
+    svt_release_mutex(rc->rc_mutex);
+}
+
 static void rtc_update_rate_correction_factors(PictureParentControlSet* ppcs) {
     int    width      = ppcs->av1_cm->frm_size.frame_width;
     int    height     = ppcs->av1_cm->frm_size.frame_height;
@@ -727,7 +741,8 @@ static void rtc_update_rate_correction_factors(PictureParentControlSet* ppcs) {
     static const double Q     = 0.04;
     static const double R_MIN = 0.04; // floor to prevent over-reaction
 
-    int k = get_rcf_index(ppcs);
+    const bool key_frame = ppcs->frm_hdr.frame_type == KEY_FRAME;
+    const int  k         = key_frame ? 0 : 1;
 
     // Innovation in log domain
     double innovation = log(correction_factor);
@@ -740,15 +755,18 @@ static void rtc_update_rate_correction_factors(PictureParentControlSet* ppcs) {
     double P = rc->rcf_kalman_P[k] + Q;
     // Update step: Kalman gain
     double K = P / (P + R);
-    if (ppcs->frm_hdr.frame_type != KEY_FRAME && rc->frames_since_key < RCF_FAST_CONVERGENCE_FRAMES) {
+    if (!key_frame && rc->frames_since_key < RCF_FAST_CONVERGENCE_FRAMES) {
         K = AOMMAX(K, RCF_FAST_CONVERGENCE_MIN_GAIN);
     }
-    // Update state: log(rcf) += K * innovation  →  rcf *= exp(K * innovation)
-    rcf *= exp(K * innovation);
     // Update estimation variance
     rc->rcf_kalman_P[k] = (1.0 - K) * P;
 
-    rtc_set_rate_correction_factor(ppcs, rcf, width, height);
+    // Update state: log(rcf) += K * innovation
+    if (key_frame) {
+        rtc_set_rate_correction_factor(ppcs, rcf * exp(K * innovation), width, height);
+    } else {
+        rtc_update_inter_rate_correction_factors(ppcs, innovation, K);
+    }
 }
 
 // Inter frame-size predictor: coded bits ~ size units (coefficient counts from EncDec) times the bits per size unit,
