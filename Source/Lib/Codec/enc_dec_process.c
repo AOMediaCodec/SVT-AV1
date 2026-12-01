@@ -2746,6 +2746,7 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
     ed_ctx->tot_hp_coded_area       = 0;
     ed_ctx->tot_cnt_zero_mv         = 0;
     ed_ctx->tot_total_rate          = 0;
+    ed_ctx->tot_size_units          = 0;
     // Bypass encdec for the first pass
     if (svt_aom_is_pic_skipped(pcs->ppcs)) {
         svt_release_object(pcs->ppcs->me_data_wrapper);
@@ -3085,6 +3086,7 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     }
                     if (sb_index == 0) {
                         pcs->ppcs->pcs_total_rate = 0;
+                        pcs->ppcs->size_units     = 0;
                     }
                     ed_ctx->coded_area_sb_update    = 0;
                     ed_ctx->coded_area_sb_uv_update = 0;
@@ -3170,6 +3172,7 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         pcs->hp_coded_area += (uint32_t)ed_ctx->tot_hp_coded_area;
         pcs->avg_cnt_zeromv += (uint32_t)ed_ctx->tot_cnt_zero_mv;
         pcs->ppcs->pcs_total_rate += ed_ctx->tot_total_rate;
+        pcs->ppcs->size_units += ed_ctx->tot_size_units;
         // Accumulate block selection
         pcs->enc_dec_coded_sb_count += (uint32_t)ed_ctx->coded_sb_count;
         bool last_sb_flag = (pcs->sb_total_count == pcs->enc_dec_coded_sb_count);
