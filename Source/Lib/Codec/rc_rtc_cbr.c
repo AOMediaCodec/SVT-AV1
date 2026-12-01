@@ -622,6 +622,9 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
         if (full_update) {
             // First frame: full initialization
             svt_av1_rc_init(scs);
+            for (int k = 0; k < MAX_TEMPORAL_LAYERS; k++) {
+                rc->size_unit_log_bits_valid[k] = false;
+            }
 
             // d) invert current buffer level
             rc->buffer_level = (maximum - starting) * bandwidth / 1000;
@@ -748,6 +751,46 @@ static void rtc_update_rate_correction_factors(PictureParentControlSet* ppcs) {
     rtc_set_rate_correction_factor(ppcs, rcf, width, height);
 }
 
+// Inter frame-size predictor: coded bits ~ size units (coefficient counts from EncDec) times the bits per size unit,
+// an exponential average per temporal layer
+#define SIZE_UNIT_CALIBRATION_RATE 0.2
+
+// Bits per size unit before the first inter frame of the layer is coded
+#define SIZE_UNIT_DEFAULT_BITS 1.0
+
+static double rtc_inter_size_unit_bits(const PictureParentControlSet* ppcs) {
+    const RATE_CONTROL* rc = &ppcs->scs->enc_ctx->rc;
+    const int           tl = ppcs->temporal_layer_index;
+    return rc->size_unit_log_bits_valid[tl] ? exp(rc->size_unit_log_bits[tl]) : SIZE_UNIT_DEFAULT_BITS;
+}
+
+// A frame with this many times the mean size units of its layer (a cut after static content) can cost several times
+// the bits per size unit the predictor was calibrated on
+#define SIZE_UNIT_JUMP_RATIO 4.0
+
+static bool rtc_size_unit_jump(const PictureParentControlSet* ppcs) {
+    const RATE_CONTROL* rc = &ppcs->scs->enc_ctx->rc;
+    const int           tl = ppcs->temporal_layer_index;
+    return rc->size_unit_log_bits_valid[tl] && ppcs->size_units > SIZE_UNIT_JUMP_RATIO * rc->size_unit_mean[tl];
+}
+
+static void rtc_update_size_unit_bits(PictureParentControlSet* ppcs) {
+    if (frame_is_intra_only(ppcs) || ppcs->projected_frame_size <= 0) {
+        return;
+    }
+    RATE_CONTROL* rc  = &ppcs->scs->enc_ctx->rc;
+    const int     tl  = ppcs->temporal_layer_index;
+    const double  obs = log(ppcs->projected_frame_size / (ppcs->size_units + 1.0));
+    if (rc->size_unit_log_bits_valid[tl]) {
+        rc->size_unit_log_bits[tl] += SIZE_UNIT_CALIBRATION_RATE * (obs - rc->size_unit_log_bits[tl]);
+        rc->size_unit_mean[tl] += SIZE_UNIT_CALIBRATION_RATE * ((double)ppcs->size_units - rc->size_unit_mean[tl]);
+    } else {
+        rc->size_unit_log_bits[tl]       = obs;
+        rc->size_unit_log_bits_valid[tl] = true;
+        rc->size_unit_mean[tl]           = (double)ppcs->size_units;
+    }
+}
+
 // Update the buffer level: leaky bucket model.
 // In contrast to other RC modes bucket here is infinite in size - no data is dropped at
 // encoder itself. Higher level simply means delayed transmission over constant rate network.
@@ -784,6 +827,11 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
 
     int projected_frame_size = (int)ROUND_POWER_OF_TWO(ppcs->pcs_total_rate, AV1_PROB_COST_SHIFT);
     projected_frame_size += (ppcs->frm_hdr.frame_type == KEY_FRAME) ? 13 : 0;
+    if (!frame_is_intra_only(ppcs)) {
+        // The mode-decision rate of inter frames is far off and depends on thread timing: only a size-unit jump uses it
+        const int predicted  = (int)(rtc_inter_size_unit_bits(ppcs) * (ppcs->size_units + 1));
+        projected_frame_size = rtc_size_unit_jump(ppcs) ? AOMMAX(predicted, projected_frame_size) : predicted;
+    }
 
     int64_t max_frame_size = INT64_MAX;
     int     max_pct        = frame_is_intra_only(ppcs) ? rc_cfg->max_intra_bitrate_pct : rc_cfg->max_inter_bitrate_pct;
@@ -834,6 +882,7 @@ void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
 
     // Update rate control heuristics
     ppcs->projected_frame_size = (int)ppcs->total_num_bits;
+    rtc_update_size_unit_bits(ppcs);
 
     // Post encode loop adjustment of Q prediction.
     rtc_update_rate_correction_factors(ppcs);

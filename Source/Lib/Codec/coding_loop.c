@@ -1598,6 +1598,30 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     }
 }
 
+#define SIZE_UNITS_PER_TXB 8
+#define SIZE_UNITS_PER_BLOCK 4
+
+// Frame-size predictor units of a coded block: its coefficients plus a fixed cost per coded transform block and per
+// block. Transform blocks without coefficients are skipped (their eob may be left from another candidate).
+static uint32_t block_size_units(const BlkStruct* blk_ptr, const BlockGeom* blk_geom, bool has_uv) {
+    const uint16_t tot_tu = tx_blocks_per_depth[blk_geom->bsize][blk_ptr->block_mi.tx_depth];
+    uint32_t       units  = SIZE_UNITS_PER_BLOCK;
+    for (uint16_t t = 0; t < tot_tu; t++) {
+        if (blk_ptr->y_has_coeff & (1 << t)) {
+            units += blk_ptr->eob.y[t] + SIZE_UNITS_PER_TXB;
+        }
+    }
+    if (has_uv) {
+        if (blk_ptr->u_has_coeff) {
+            units += blk_ptr->eob.u[0] + SIZE_UNITS_PER_TXB;
+        }
+        if (blk_ptr->v_has_coeff) {
+            units += blk_ptr->eob.v[0] + SIZE_UNITS_PER_TXB;
+        }
+    }
+    return units;
+}
+
 // Update encode-related data for the passed block
 // expects ctx->blk_geom, ctx->blk_ptr, ctx->blk_org_x, ctx->blk_org_y to be set
 static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
@@ -1650,6 +1674,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         pcs->sb_max_sq_size[sb_index] = MAX(blk_geom->sq_size, pcs->sb_max_sq_size[sb_index]);
     }
     ctx->tot_total_rate += blk_ptr->total_rate;
+    // RTC CBR rate control predicts the size of inter frames from the size units (rc_rtc_cbr.c)
+    if (pcs->scs->static_config.rtc && pcs->scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR) {
+        ctx->tot_size_units += block_size_units(blk_ptr, blk_geom, md_ctx->has_uv);
+    }
 
     // If needed, copy recon and qcoeffs from MD buffers to EC buffers and update coeff-related CDFs
     if (pcs->cdf_ctrl.update_coef || (md_ctx->bypass_encdec && !(md_ctx->fixed_partition))) {

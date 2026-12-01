@@ -206,6 +206,11 @@ typedef struct RATE_CONTROL {
     double rcf_values[1 + MAX_MINIGOP_SIZE]; // RCF per position in RC virtual mini-gop
     double rcf_kalman_P[1 + MAX_MINIGOP_SIZE]; // estimation variance per layer
     double rcf_kalman_R[1 + MAX_MINIGOP_SIZE]; // adaptive measurement noise per layer
+
+    // RTC CBR inter frame-size predictor: log(coded bits per size unit) per temporal layer
+    double size_unit_log_bits[MAX_TEMPORAL_LAYERS];
+    bool   size_unit_log_bits_valid[MAX_TEMPORAL_LAYERS];
+    double size_unit_mean[MAX_TEMPORAL_LAYERS]; // mean size units of inter frames per temporal layer
 } RATE_CONTROL;
 
 /**************************************

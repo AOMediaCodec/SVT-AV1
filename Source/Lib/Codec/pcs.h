@@ -1126,6 +1126,7 @@ typedef struct PictureParentControlSet {
     int         undershoot_seen;
     int         low_cr_seen;
     uint64_t    pcs_total_rate;
+    uint64_t    size_units; // frame-size predictor units of the coded frame (see rc_rtc_cbr.c)
     uint8_t     first_pass_done;
     uint8_t     first_frame_in_minigop;
     TplControls tpl_ctrls;
