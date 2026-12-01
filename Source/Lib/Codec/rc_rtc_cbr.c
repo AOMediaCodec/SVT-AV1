@@ -903,6 +903,32 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
     return true;
 }
 
+// Frame skips drain a sustained overload, a link that cannot carry even the worst-quality frames: the buffer has been
+// above its maximum for more than a second's worth of frames since it was last below the optimal level. A shorter
+// overload, e.g. after a key frame or a target drop, drains through the qindex. For 10 s after a sustained overload,
+// any overload skips at once: the link has just shown that it cannot carry the stream.
+static bool rtc_frame_skips_allowed(PictureParentControlSet* ppcs) {
+    RATE_CONTROL* rc        = &ppcs->scs->enc_ctx->rc;
+    const double  framerate = (double)ppcs->frame_rate_numerator / (double)ppcs->frame_rate_denominator;
+    const int     fps       = framerate < 0.1 ? 30 : (int)(framerate + 0.5);
+    if (rc->buffer_level >= rc->maximum_buffer_size) {
+        rc->overload_frames++;
+    } else if (rc->buffer_level < rc->optimal_buffer_level) {
+        rc->overload_frames = 0;
+    }
+    const bool recent_sustained_overload = rc->sustained_overload_memory > 0;
+    if (recent_sustained_overload) {
+        rc->sustained_overload_memory--;
+    }
+    if (rc->overload_frames > fps) {
+        if (rc->buffer_level >= rc->maximum_buffer_size) {
+            rc->sustained_overload_memory = 10 * fps;
+        }
+        return true;
+    }
+    return recent_sustained_overload;
+}
+
 void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
     RATE_CONTROL* rc      = &ppcs->scs->enc_ctx->rc;
     FrameHeader*  frm_hdr = &ppcs->frm_hdr;
@@ -915,7 +941,9 @@ void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
     rtc_update_rate_correction_factors(ppcs);
 
     rtc_update_buffer_level(ppcs, ppcs->projected_frame_size);
-    svt_av1_rc_publish_frame_skip_credits(ppcs->scs, rc);
+    if (rtc_frame_skips_allowed(ppcs)) {
+        svt_av1_rc_publish_frame_skip_credits(ppcs->scs, rc);
+    }
 
     int qindex = svt_av1_rc_sb_rc_frame_qindex(ppcs);
 
