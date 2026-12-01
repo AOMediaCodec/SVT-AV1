@@ -211,6 +211,11 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
                   (unsigned)config->hierarchical_levels);
         return_error = EB_ErrorBadParameter;
     }
+    if (config->sb_rate_control &&
+        !(config->rtc && config->pred_structure == LOW_DELAY && config->rate_control_mode == SVT_AV1_RC_MODE_CBR)) {
+        SVT_ERROR("sb_rate_control requires RTC low-delay CBR\n");
+        return_error = EB_ErrorBadParameter;
+    }
     if (config->max_allowed_consecutive_frames_skips > 0 &&
         !(config->rtc && config->pred_structure == LOW_DELAY && config->rate_control_mode == SVT_AV1_RC_MODE_CBR)) {
         SVT_ERROR("max_allowed_consecutive_frames_skips > 0 requires RTC low-delay CBR\n");
@@ -1073,6 +1078,7 @@ EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr) {
     config_ptr->mbr_over_shoot_pct       = 50;
     config_ptr->max_intra_bitrate_pct    = 300;
     config_ptr->max_inter_bitrate_pct    = 0;
+    config_ptr->sb_rate_control          = false;
     config_ptr->gop_constraint_rc        = 0;
     config_ptr->maximum_buffer_size_ms   = 1000; // default settings for CBR
     config_ptr->starting_buffer_level_ms = 600; // default settings for CBR
@@ -2554,6 +2560,7 @@ EB_API EbErrorType svt_av1_enc_parse_parameter(EbSvtAv1EncConfiguration* config_
         {"lossless", &config_struct->lossless},
         {"avif", &config_struct->avif},
         {"rtc", &config_struct->rtc},
+        {"sb-rate-control", &config_struct->sb_rate_control},
         {"adaptive-film-grain", &config_struct->adaptive_film_grain},
         {"enable-kf-tf", &config_struct->enable_tf_key},
         {"enable-intrabc", &config_struct->enable_intrabc},

@@ -213,6 +213,10 @@ typedef struct RATE_CONTROL {
     double size_unit_log_bits[MAX_TEMPORAL_LAYERS];
     bool   size_unit_log_bits_valid[MAX_TEMPORAL_LAYERS];
     double size_unit_mean[MAX_TEMPORAL_LAYERS]; // mean size units of inter frames per temporal layer
+
+    // sb_rate_control: sb_rc_model_bits() per [intra][qindex], filled on first use
+    uint16_t sb_rc_model_bits[2][QINDEX_RANGE][STAT8_BINS];
+    bool     sb_rc_model_valid[2][QINDEX_RANGE];
 } RATE_CONTROL;
 
 /**************************************
@@ -284,6 +288,17 @@ void svt_aom_dynamic_resize_decision(struct PictureParentControlSet* pcs);
 void svt_av1_rc_calc_qindex_rtc_cbr(struct PictureControlSet* pcs);
 void svt_av1_rc_postencode_update_rtc_cbr(struct PictureParentControlSet* ppcs);
 bool svt_av1_rc_recode_decision_rtc_cbr(struct PictureControlSet* pcs);
+// Superblock-level frame-size control (sb_rate_control)
+struct SbRcSegment;
+void    svt_av1_rc_sb_rc_setup(struct PictureControlSet* pcs);
+void    svt_av1_rc_sb_rc_start_segment(struct PictureControlSet* pcs, uint16_t tile_group_idx, uint32_t segment_row,
+                                       uint32_t segment_band, struct SbRcSegment* segment);
+void    svt_av1_rc_sb_rc_start_sb(struct PictureControlSet* pcs, const struct SbRcSegment* segment, uint16_t sb_index);
+void    svt_av1_rc_sb_rc_end_sb(struct PictureControlSet* pcs, struct SbRcSegment* segment, uint32_t x_sb,
+                                uint16_t sb_index, uint64_t size_units, uint64_t md_rate);
+void    svt_av1_rc_sb_rc_finish(struct PictureControlSet* pcs);
+uint8_t svt_av1_rc_sb_rc_frame_qindex(const struct PictureParentControlSet* ppcs);
+
 bool svt_av1_rc_try_reserve_frame_skip(struct SequenceControlSet* scs, bool protected_input);
 void svt_av1_rc_apply_frame_skip_drain(RATE_CONTROL* rc, int64_t* drain_bits, uint32_t* drain_count);
 void svt_av1_rc_publish_frame_skip_credits(const struct SequenceControlSet* scs, RATE_CONTROL* rc);

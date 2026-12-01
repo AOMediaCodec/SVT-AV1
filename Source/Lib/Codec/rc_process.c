@@ -891,6 +891,9 @@ EbErrorType svt_aom_rate_control_kernel_iter(void* context) {
         }
 
         generate_sb_qindex(pcs);
+        if (use_rtc_cbr_path(scs)) {
+            svt_av1_rc_sb_rc_setup(pcs);
+        }
 
         // Get Empty Rate Control Results Buffer
         EbObjectWrapper* rc_results_wrapper;

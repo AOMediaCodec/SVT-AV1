@@ -193,6 +193,7 @@ static void picture_control_set_dctor(EbPtr p) {
     EB_FREE_ARRAY(obj->b64_me_qindex);
     EB_FREE_ARRAY(obj->sb_min_sq_size);
     EB_FREE_ARRAY(obj->sb_max_sq_size);
+    EB_FREE_ARRAY(obj->sb_rc_sb);
     EB_DELETE(obj->bitstream_ptr);
     EB_DELETE_PTR_ARRAY(obj->ec_info, tile_cnt);
 
@@ -560,6 +561,9 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
         EB_MALLOC_ARRAY(object_ptr->sb_skip, object_ptr->init_b64_total_count);
         EB_MALLOC_ARRAY(object_ptr->sb_min_sq_size, object_ptr->init_b64_total_count);
         EB_MALLOC_ARRAY(object_ptr->sb_max_sq_size, object_ptr->init_b64_total_count);
+    }
+    if (init_data_ptr->static_config.sb_rate_control) {
+        EB_MALLOC_ARRAY(object_ptr->sb_rc_sb, object_ptr->init_b64_total_count);
     }
     sb_origin_x = 0;
     sb_origin_y = 0;
@@ -1146,6 +1150,7 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
     EB_FREE_ARRAY(obj->me_32x32_distortion);
     EB_FREE_ARRAY(obj->me_16x16_distortion);
     EB_FREE_ARRAY(obj->me_8x8_distortion);
+    EB_FREE_ARRAY(obj->me_8x8_block_dist);
 
     EB_FREE_ARRAY(obj->me_8x8_cost_variance);
     if (obj->av1_cm) {
@@ -1300,6 +1305,9 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     EB_MALLOC_ARRAY(object_ptr->me_32x32_distortion, object_ptr->b64_total_count);
     EB_MALLOC_ARRAY(object_ptr->me_16x16_distortion, object_ptr->b64_total_count);
     EB_MALLOC_ARRAY(object_ptr->me_8x8_distortion, object_ptr->b64_total_count);
+    if (init_data_ptr->static_config.sb_rate_control) {
+        EB_MALLOC_ARRAY(object_ptr->me_8x8_block_dist, object_ptr->b64_total_count * 64);
+    }
 
     EB_MALLOC_ARRAY(object_ptr->me_8x8_cost_variance, object_ptr->b64_total_count);
     // SB noise variance array

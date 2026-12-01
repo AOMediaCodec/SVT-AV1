@@ -724,6 +724,9 @@ static void rtc_update_rate_correction_factors(PictureParentControlSet* ppcs) {
     // Work out how big we would have expected the frame to be at this Q given
     // the current correction factor.
     int estimated_size = av1_estimate_frame_size(ppcs->child_pcs, base_q_idx, rcf, false);
+    if (ppcs->sb_rc.raised) {
+        estimated_size = (int)AOMMAX(estimated_size * ppcs->sb_rc.size_ratio, 1);
+    }
 
     // Work out a size correction factor.
     double correction_factor = 1.0 * ppcs->projected_frame_size / estimated_size;
@@ -851,9 +854,10 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
         projected_frame_size = rtc_size_unit_jump(ppcs) ? AOMMAX(predicted, projected_frame_size) : predicted;
     }
 
+    // The superblock-level control keeps its frames within the cap
     int64_t max_frame_size = INT64_MAX;
     int     max_pct        = frame_is_intra_only(ppcs) ? rc_cfg->max_intra_bitrate_pct : rc_cfg->max_inter_bitrate_pct;
-    if (rc_cfg->mode == AOM_CBR && max_pct > 0) {
+    if (rc_cfg->mode == AOM_CBR && max_pct > 0 && !ppcs->sb_rc.active) {
         max_frame_size = (int64_t)rc->avg_frame_bandwidth * max_pct / 100;
     }
 
@@ -876,8 +880,11 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
         // Correct RCF based on actual vs estimated size ratio
         // so the recode QP accounts for the model error
         int    base_q_idx     = ppcs->frm_hdr.quantization_params.base_q_idx;
-        int    estimated_size = av1_estimate_frame_size(pcs, base_q_idx, rcf, false);
-        double correction     = (double)projected_frame_size / estimated_size;
+        double estimated_size = av1_estimate_frame_size(pcs, base_q_idx, rcf, false);
+        if (ppcs->sb_rc.raised) {
+            estimated_size *= ppcs->sb_rc.size_ratio;
+        }
+        double correction = (double)projected_frame_size / estimated_size;
         rcf *= correction;
 
         EvalFrameSizeCtx ctx = {pcs, rcf};
@@ -890,6 +897,8 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
 
     // Store new qindex for recode
     ppcs->frm_hdr.quantization_params.base_q_idx = new_q_idx;
+    // recode_loop_decision_maker() then clears delta_q_present and codes the re-encode at base_q_idx
+    ppcs->sb_rc = (SbRcFrame){0};
 
     return true;
 }
@@ -908,7 +917,7 @@ void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
     rtc_update_buffer_level(ppcs, ppcs->projected_frame_size);
     svt_av1_rc_publish_frame_skip_credits(ppcs->scs, rc);
 
-    int qindex = frm_hdr->quantization_params.base_q_idx;
+    int qindex = svt_av1_rc_sb_rc_frame_qindex(ppcs);
 
     if (frm_hdr->frame_type == KEY_FRAME) {
         rc->avg_frame_qindex[KEY_FRAME] = ROUND_POWER_OF_TWO(3 * rc->avg_frame_qindex[KEY_FRAME] + qindex, 2);
@@ -934,4 +943,279 @@ void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
         }
         rc->rc_mini_gop_pos = (rc->rc_mini_gop_pos + 1) % rc->mini_qop_size;
     }
+}
+
+// Superblock-level frame-size control (sb_rate_control): before each superblock, the frame size is projected from the
+// coded superblocks and the expected shares of the rest; above the cap or the VBV room, the superblock is coded at a
+// higher qindex. Decisions read only superblocks that the EncDec segment dependencies guarantee are coded.
+#define SB_RC_DELTA_Q_RES 4
+#define SB_RC_MAX_INTER_RAISE 48 // intra frames may go up to the worst quality
+#define SB_RC_INTER_PRIOR 0.25 // weight of the rate control estimate in inter projections (share of the frame)
+#define SB_RC_MIN_CODED_SHARE 0.1 // coded share of the frame before projecting
+#define SB_RC_MIN_SHARE 0.1 // floor of a superblock share, relative to the mean
+#define SB_RC_MIN_REMAINING_FRACTION 0.05 // floor of the bits left for the rest, relative to their projection
+
+static double sb_rc_q(const PictureParentControlSet* ppcs, int qindex) {
+    return svt_av1_convert_qindex_to_q(qindex, ppcs->scs->encoder_bit_depth);
+}
+
+// Rate model bits ~ q^-e, e = 1 (intra) or 2 (inter): x^e and x^(-1/e)
+static double sb_rc_pow(const PictureParentControlSet* ppcs, double x) {
+    return frame_is_intra_only(ppcs) ? x : x * x;
+}
+
+static double sb_rc_inv_root(const PictureParentControlSet* ppcs, double x) {
+    return 1 / (frame_is_intra_only(ppcs) ? x : sqrt(x));
+}
+
+// Raise step: a multiple of delta_q_res keeps the superblock qindex representable
+static int sb_rc_q_step(const PictureParentControlSet* ppcs) {
+    return AOMMAX(SB_RC_DELTA_Q_RES, ppcs->frm_hdr.delta_q_params.delta_q_res);
+}
+
+static SbRcSuperblock* sb_rc_row(const PictureControlSet* pcs, const TileGroupInfo* tgi, uint32_t y) {
+    const PictureParentControlSet* ppcs = pcs->ppcs;
+    const uint32_t pic_width_in_sb      = (ppcs->aligned_width + ppcs->scs->sb_size - 1) / ppcs->scs->sb_size;
+    return &pcs->sb_rc_sb[(y + tgi->tile_group_sb_start_y) * pic_width_in_sb + tgi->tile_group_sb_start_x];
+}
+
+// Bits of an 8x8 block ~ log2(1 + e / (w * q^2)) + c, e = source variance (intra) or squared mean ME residual (inter)
+#define SB_RC_INTER_Q2_WEIGHT 0.02
+#define SB_RC_MODEL_SCALE 1024
+
+// Bits per 8x8 block of each statistic bin at qindex, times SB_RC_MODEL_SCALE
+static const uint16_t* sb_rc_model_bits(const PictureParentControlSet* ppcs, bool intra, int qindex) {
+    RATE_CONTROL* rc   = &ppcs->scs->enc_ctx->rc;
+    uint16_t*     bits = rc->sb_rc_model_bits[intra][qindex];
+    if (!rc->sb_rc_model_valid[intra][qindex]) {
+        const double q2 = sb_rc_q(ppcs, qindex) * sb_rc_q(ppcs, qindex);
+        for (int b = 0; b < STAT8_BINS; b++) {
+            const double x = rtc_stat_bin_center(b);
+            const double v = intra ? log2(1 + x / (KF_MODEL_Q2_WEIGHT * q2)) + KF_MODEL_BLOCK_BITS
+                                   : log2(1 + (x / 64) * (x / 64) / (SB_RC_INTER_Q2_WEIGHT * q2));
+            bits[b]        = (uint16_t)(v * SB_RC_MODEL_SCALE + 0.5);
+        }
+        rc->sb_rc_model_valid[intra][qindex] = true;
+    }
+    return bits;
+}
+
+// Model bits of 64x64 block i at qindex; intra 8x8 blocks outside the picture take bin 0
+static double sb_rc_b64_bits(const PictureParentControlSet* ppcs, bool intra, uint32_t i, int qindex) {
+    const uint16_t* model = sb_rc_model_bits(ppcs, intra, qindex);
+    const uint16_t* stat  = intra ? &ppcs->variance[i][ME_TIER_ZERO_PU_8x8_0] : &ppcs->me_8x8_block_dist[i * 64];
+    uint32_t        units = 0;
+    for (int j = 0; j < 64; j++) {
+        units += model[intra && !rtc_8x8_inside(ppcs, i, j) ? 0 : rtc_stat_bin(stat[j])];
+    }
+    return (double)units / SB_RC_MODEL_SCALE;
+}
+
+// Expected share of the frame size per superblock (equal for superblocks other than 64x64)
+static void sb_rc_set_shares(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs  = pcs->ppcs;
+    SbRcSuperblock*          sb    = pcs->sb_rc_sb;
+    const uint32_t           n     = pcs->sb_total_count;
+    const bool               intra = frame_is_intra_only(ppcs);
+    const bool               b64   = ppcs->scs->sb_size == 64 && ppcs->b64_total_count == n;
+    double                   sum   = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const double v = b64 ? sb_rc_b64_bits(ppcs, intra, i, sb[i].plan_qindex) : 1.0;
+        sb[i].share    = (float)v;
+        sum += v;
+    }
+    const double floor_share = sum > 0 ? SB_RC_MIN_SHARE * sum / n : 1.0;
+    double       total       = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        sb[i].share = (float)AOMMAX(sb[i].share, floor_share);
+        total += sb[i].share;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        sb[i].share = (float)(sb[i].share / total);
+    }
+}
+
+void svt_av1_rc_sb_rc_setup(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs    = pcs->ppcs;
+    RATE_CONTROL*            rc      = &ppcs->scs->enc_ctx->rc;
+    RateControlCfg*          rc_cfg  = &ppcs->scs->enc_ctx->rc_cfg;
+    FrameHeader*             frm_hdr = &ppcs->frm_hdr;
+    SbRcFrame*               state   = &ppcs->sb_rc;
+    const bool               intra   = frame_is_intra_only(ppcs);
+    const uint32_t           max_pct = intra ? rc_cfg->max_intra_bitrate_pct : rc_cfg->max_inter_bitrate_pct;
+    const int                base_q  = frm_hdr->quantization_params.base_q_idx;
+    // VBV room: buffer_level is the backlog
+    const double limit = AOMMIN((double)rc->avg_frame_bandwidth * max_pct / 100,
+                                (double)(rc->maximum_buffer_size - rc->buffer_level + rc->avg_frame_bandwidth));
+    // Cyclic refresh is the only user of delta q the control combines with
+    const bool cr_delta_q = frm_hdr->delta_q_params.delta_q_present && ppcs->cyclic_refresh.apply_cyclic_refresh;
+
+    *state = (SbRcFrame){0};
+    if (!ppcs->scs->static_config.sb_rate_control || limit <= 0 ||
+        (frm_hdr->delta_q_params.delta_q_present && !cr_delta_q) || base_q == 0 || base_q >= rc->worst_quality) {
+        return;
+    }
+    SbRcSuperblock* sb = pcs->sb_rc_sb;
+    for (uint32_t i = 0; i < pcs->sb_total_count; i++) {
+        sb[i] = (SbRcSuperblock){.plan_qindex = cr_delta_q ? pcs->sb_ptr_array[i]->qindex : (uint8_t)base_q};
+    }
+    sb_rc_set_shares(pcs);
+    for (uint32_t tg = 0; tg < (uint32_t)ppcs->tile_group_cols * ppcs->tile_group_rows; tg++) {
+        const TileGroupInfo* tgi = &ppcs->tile_group_info[tg];
+        for (uint32_t y = 0; y < tgi->tile_group_height_in_sb; y++) {
+            SbRcSuperblock* row = sb_rc_row(pcs, tgi, y);
+            double          sum = 0;
+            for (uint32_t x = 0; x < tgi->tile_group_width_in_sb; x++) {
+                sum += row[x].share;
+                row[x].row.share = sum;
+            }
+        }
+    }
+    state->max_q = (uint8_t)(intra ? rc->worst_quality : AOMMIN(rc->worst_quality, base_q + SB_RC_MAX_INTER_RAISE));
+    state->limit = limit;
+    if (!intra) {
+        const FrameSize* frm_size = &ppcs->av1_cm->frm_size;
+        const double     rcf      = rtc_get_rate_correction_factor(ppcs, frm_size->frame_width, frm_size->frame_height);
+        state->est                = av1_estimate_frame_size(pcs, base_q, rcf, false);
+        state->unit_bits          = rtc_inter_size_unit_bits(ppcs);
+    }
+    if (!cr_delta_q) {
+        frm_hdr->delta_q_params.delta_q_present = 1;
+        frm_hdr->delta_q_params.delta_q_res     = SB_RC_DELTA_Q_RES;
+        state->delta_q                          = true;
+    }
+    state->active = true;
+}
+
+// BAND_INDEX(x, y) < b iff x + y < sb_rc_band_end(b); ROW_INDEX(y) < r iff y < sb_rc_row_end(r)
+static int32_t sb_rc_band_end(const EncDecSegments* seg, uint32_t b) {
+    return (int32_t)((b * seg->sb_band_count + seg->segment_band_count - 1) / seg->segment_band_count);
+}
+
+static int32_t sb_rc_row_end(const EncDecSegments* seg, uint32_t r) {
+    return (int32_t)((r * seg->sb_row_count + seg->segment_row_count - 1) / seg->segment_row_count);
+}
+
+// Sums over the superblocks coded before the segment: a prefix of each superblock row
+void svt_av1_rc_sb_rc_start_segment(PictureControlSet* pcs, uint16_t tile_group_idx, uint32_t segment_row,
+                                    uint32_t segment_band, SbRcSegment* segment) {
+    *segment = (SbRcSegment){0};
+    if (!pcs->ppcs->sb_rc.active) {
+        return;
+    }
+    const EncDecSegments* seg           = pcs->enc_dec_segment_ctrl[tile_group_idx];
+    const TileGroupInfo*  tgi           = &pcs->ppcs->tile_group_info[tile_group_idx];
+    const int32_t         width         = tgi->tile_group_width_in_sb;
+    const int32_t         band_end      = sb_rc_band_end(seg, segment_band + 1);
+    const int32_t         prev_band_end = sb_rc_band_end(seg, segment_band);
+    const uint32_t        row_begin     = (uint32_t)sb_rc_row_end(seg, segment_row);
+    const uint32_t        row_end       = (uint32_t)sb_rc_row_end(seg, segment_row + 1);
+    for (uint32_t y = 0; y < tgi->tile_group_height_in_sb; y++) {
+        const SbRcSuperblock* row = sb_rc_row(pcs, tgi, y);
+        segment->tg_share += row[width - 1].row.share;
+        const int32_t n = y < row_end ? CLIP3(0, width, (y < row_begin ? band_end : prev_band_end) - (int32_t)y) : 0;
+        if (n > 0) {
+            segment->coded.bits += row[n - 1].row.bits;
+            segment->coded.plan_bits += row[n - 1].row.plan_bits;
+            segment->coded.share += row[n - 1].row.share;
+        }
+    }
+}
+
+void svt_av1_rc_sb_rc_start_sb(PictureControlSet* pcs, const SbRcSegment* segment, uint16_t sb_index) {
+    const PictureParentControlSet* ppcs  = pcs->ppcs;
+    const SbRcFrame*               state = &ppcs->sb_rc;
+    if (!state->active) {
+        return;
+    }
+    const SbRcSums* coded    = &segment->coded;
+    const double    tg_share = segment->tg_share;
+    const int       base     = ppcs->frm_hdr.quantization_params.base_q_idx;
+    const int       q_step   = sb_rc_q_step(ppcs);
+
+    int raise = 0;
+    if (tg_share > 0 && coded->share >= SB_RC_MIN_CODED_SHARE * tg_share) {
+        // Bits per share at the planned qindex, shrunk toward the rate control estimate
+        const double prior   = (frame_is_intra_only(ppcs) ? 0 : SB_RC_INTER_PRIOR) * tg_share;
+        const double density = (coded->plan_bits + prior * state->est) / (coded->share + prior);
+        const double remain  = (tg_share - coded->share) * density;
+        const double limit   = state->limit * tg_share;
+        if (remain > 0 && coded->bits + remain > limit) {
+            const double fraction = AOMMAX(limit - coded->bits, SB_RC_MIN_REMAINING_FRACTION * remain) / remain;
+            const double q_target = sb_rc_q(ppcs, base) * sb_rc_inv_root(ppcs, fraction);
+            while (base + raise + q_step <= state->max_q && sb_rc_q(ppcs, base + raise) < q_target) {
+                raise += q_step;
+            }
+        }
+    }
+    const int plan = pcs->sb_rc_sb[sb_index].plan_qindex;
+    while (raise > 0 && plan + raise > state->max_q) {
+        raise -= q_step;
+    }
+    pcs->sb_ptr_array[sb_index]->qindex = (uint8_t)(plan + raise);
+}
+
+void svt_av1_rc_sb_rc_end_sb(PictureControlSet* pcs, SbRcSegment* segment, uint32_t x_sb, uint16_t sb_index,
+                             uint64_t size_units, uint64_t md_rate) {
+    const PictureParentControlSet* ppcs  = pcs->ppcs;
+    const SbRcFrame*               state = &ppcs->sb_rc;
+    if (!state->active) {
+        return;
+    }
+    SbRcSuperblock* sb   = &pcs->sb_rc_sb[sb_index];
+    const double    bits = frame_is_intra_only(ppcs) ? (double)md_rate / (1 << AV1_PROB_COST_SHIFT)
+                                                     : size_units * state->unit_bits;
+    const int       q    = pcs->sb_ptr_array[sb_index]->qindex;
+    sb->plan_bits        = (float)(q == sb->plan_qindex
+                                       ? bits
+                                       : bits * sb_rc_pow(ppcs, sb_rc_q(ppcs, q) / sb_rc_q(ppcs, sb->plan_qindex)));
+    segment->coded.bits += (float)bits;
+    segment->coded.plan_bits += sb->plan_bits;
+    segment->coded.share += sb->share;
+    // Row prefix sums for the segments that start later
+    const SbRcSums left = x_sb > 0 ? pcs->sb_rc_sb[sb_index - 1].row : (SbRcSums){0};
+    sb->row.bits        = left.bits + (float)bits;
+    sb->row.plan_bits   = left.plan_bits + sb->plan_bits;
+}
+
+void svt_av1_rc_sb_rc_finish(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs  = pcs->ppcs;
+    SbRcFrame*               state = &ppcs->sb_rc;
+    if (!state->active) {
+        return;
+    }
+    const SbRcSuperblock* sb    = pcs->sb_rc_sb;
+    const int             base  = ppcs->frm_hdr.quantization_params.base_q_idx;
+    double                total = 0;
+    for (uint32_t i = 0; i < pcs->sb_total_count; i++) {
+        total += sb[i].plan_bits;
+        state->raised |= pcs->sb_ptr_array[i]->qindex > sb[i].plan_qindex;
+    }
+    if (!state->raised) {
+        // Code the frame exactly as without the control
+        if (state->delta_q) {
+            ppcs->frm_hdr.delta_q_params.delta_q_present = 0;
+        }
+        return;
+    }
+    // Size of the coded qindex mix relative to the plan, and the uniform qindex of the same size
+    double ratio = 0;
+    for (uint32_t i = 0; i < pcs->sb_total_count; i++) {
+        const double share = total > 0 ? sb[i].plan_bits / total : sb[i].share;
+        ratio += share *
+            sb_rc_pow(ppcs, sb_rc_q(ppcs, sb[i].plan_qindex) / sb_rc_q(ppcs, pcs->sb_ptr_array[i]->qindex));
+    }
+    const double q_target = sb_rc_q(ppcs, base) * sb_rc_inv_root(ppcs, ratio);
+    int          qeff     = base;
+    for (int q = base + 1; q <= state->max_q; q++) {
+        if (fabs(sb_rc_q(ppcs, q) - q_target) < fabs(sb_rc_q(ppcs, qeff) - q_target)) {
+            qeff = q;
+        }
+    }
+    state->size_ratio = ratio;
+    state->qeff       = (uint8_t)qeff;
+}
+
+uint8_t svt_av1_rc_sb_rc_frame_qindex(const PictureParentControlSet* ppcs) {
+    return ppcs->sb_rc.raised ? ppcs->sb_rc.qeff : ppcs->frm_hdr.quantization_params.base_q_idx;
 }

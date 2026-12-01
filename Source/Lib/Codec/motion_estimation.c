@@ -2850,6 +2850,11 @@ static void compute_distortion(
     for (unsigned i = 0; i < 64; i++) {
         dist_8x8 += me_ctx->me_distortion[21 + i];
     }
+    if (pcs->me_8x8_block_dist) {
+        for (unsigned i = 0; i < 64; i++) {
+            pcs->me_8x8_block_dist[b64_index * 64 + i] = (uint16_t)AOMMIN(me_ctx->me_distortion[21 + i], UINT16_MAX);
+        }
+    }
 
     uint64_t mean_dist_8x8     = dist_8x8 / 64;
     uint64_t sum_ofsq_dist_8x8 = 0;
