@@ -195,6 +195,8 @@ typedef struct RATE_CONTROL {
     uint8_t  frame_skip_credits;
     uint8_t  consecutive_frame_skips;
     uint32_t frame_skip_reservations;
+    int32_t overload_frames; // frames coded with the buffer above its maximum since it was last below the optimal level
+    int32_t sustained_overload_memory; // frames left in which any overload skips at once
 
     int    mini_qop_size;
     int    min_ref_base_q_idx;

@@ -27,6 +27,7 @@ namespace {
 
 constexpr uint16_t kWidth = 320;
 constexpr uint16_t kHeight = 240;
+constexpr uint32_t kFps = 30;
 
 template <typename T>
 EbPrivDataNode make_event(PrivDataType type, T* data,
@@ -55,7 +56,7 @@ class Encoder {
         config_.pred_structure = LOW_DELAY;
         config_.source_width = kWidth;
         config_.source_height = kHeight;
-        config_.frame_rate_numerator = 30;
+        config_.frame_rate_numerator = kFps;
         config_.frame_rate_denominator = 1;
         config_.encoder_bit_depth = 8;
         config_.encoder_color_format = EB_YUV420;
@@ -130,6 +131,15 @@ class Encoder {
         return ret;
     }
 
+    // Frames are skipped only after the buffer has stayed above its maximum
+    // for more than a second's worth of frames.
+    void start_sustained_overload() {
+        ASSERT_EQ(EB_ErrorNone, send(EB_AV1_KEY_PICTURE));
+        for (uint32_t i = 0; i < kFps; i++) {
+            ASSERT_EQ(EB_ErrorNone, send(EB_AV1_INVALID_PICTURE));
+        }
+    }
+
   private:
     void drain_one_picture(int64_t expected_pts) {
         bool stop = false;
@@ -187,7 +197,7 @@ TEST(SvtAv1FrameSkipApiTest, ReturnsSuccessStatusAndCapsConsecutiveSkips) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     EXPECT_EQ(EB_NoErrorFrameSkipped, encoder.send(EB_AV1_INVALID_PICTURE));
     EXPECT_EQ(EB_NoErrorFrameSkipped, encoder.send(EB_AV1_INVALID_PICTURE));
     EXPECT_EQ(EB_ErrorNone, encoder.send(EB_AV1_INVALID_PICTURE));
@@ -201,7 +211,7 @@ TEST(SvtAv1FrameSkipApiTest, SupportsTwoTemporalLayers) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     EXPECT_EQ(EB_NoErrorFrameSkipped, encoder.send(EB_AV1_INVALID_PICTURE));
     EXPECT_EQ(EB_ErrorNone, encoder.send(EB_AV1_INVALID_PICTURE));
     EXPECT_EQ(EB_NoErrorFrameSkipped, encoder.send(EB_AV1_INVALID_PICTURE));
@@ -213,7 +223,7 @@ TEST(SvtAv1FrameSkipApiTest, KeyFramePreservesCreditForNextInterFrame) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     EXPECT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
     EXPECT_EQ(EB_NoErrorFrameSkipped, encoder.send(EB_AV1_INVALID_PICTURE));
 }
@@ -225,7 +235,7 @@ TEST(SvtAv1FrameSkipApiTest, MgSizeCommandPreservesCreditForNextInterFrame) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     SvtAv1MgSizeInfo info{};
     info.hierarchical_levels = 1;
     EbPrivDataNode node = make_event(MG_SIZE_CHANGE_EVENT, &info);
@@ -240,7 +250,7 @@ TEST(SvtAv1FrameSkipApiTest, RefMgmtCommandPreservesCreditForNextInterFrame) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     SvtAv1RefFrameCmd command{};
     command.pic_id = 1;
     EbPrivDataNode node = make_event(REF_STORE_EVENT, &command);
@@ -254,7 +264,7 @@ TEST(SvtAv1FrameSkipApiTest, RateChangeDoesNotProtectFrameFromSkipping) {
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
     SvtAv1RateInfo rate{};
     rate.target_bit_rate = 20000;
     EbPrivDataNode node = make_event(RATE_CHANGE_EVENT, &rate);
@@ -270,7 +280,7 @@ TEST(SvtAv1FrameSkipApiTest,
     ASSERT_EQ(EB_ErrorNone, encoder.set_parameter());
     ASSERT_EQ(EB_ErrorNone, encoder.init());
 
-    ASSERT_EQ(EB_ErrorNone, encoder.send(EB_AV1_KEY_PICTURE));
+    ASSERT_NO_FATAL_FAILURE(encoder.start_sustained_overload());
 
     EbRefFrameScale scale{};
     scale.scale_mode = RESIZE_FIXED;
