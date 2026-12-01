@@ -1241,7 +1241,7 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
     ref_object->ref_poc = pcs->ppcs->picture_number;
 
     // set up the base_q_idx
-    ref_object->base_q_idx = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    ref_object->base_q_idx = svt_av1_rc_sb_rc_frame_qindex(pcs->ppcs);
 
     // set up the Slice Type
     ref_object->slice_type = pcs->ppcs->slice_type;
@@ -2823,6 +2823,8 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
             uint32_t segment_band_size  = (segments_ptr->sb_band_count * (segment_band_index + 1) +
                                            segments_ptr->segment_band_count - 1) /
                 segments_ptr->segment_band_count;
+            svt_av1_rc_sb_rc_start_segment(
+                pcs, ed_ctx->tile_group_index, segment_row_index, segment_band_index, &ed_ctx->sb_rc);
 
             // Reset Coding Loop State
             svt_aom_reset_mode_decision(scs, ed_ctx->md_ctx, pcs, ed_ctx->tile_group_index, segment_index);
@@ -2917,6 +2919,7 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
                     }
 
+                    svt_av1_rc_sb_rc_start_sb(pcs, &ed_ctx->sb_rc, sb_index);
                     // Configure the SB
                     svt_aom_mode_decision_configure_sb(
                         ed_ctx->md_ctx,
@@ -3104,6 +3107,8 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     if (pack_blks) {
                         sb_ptr->final_blk_arr = pcs->sb_final_blk_arr_pool + pcs->sb_final_blk_arr_used;
                     }
+                    const uint64_t sb_size_units_start = ed_ctx->tot_size_units;
+                    const uint64_t sb_rate_start       = ed_ctx->tot_total_rate;
                     svt_aom_encode_sb(scs,
                                       pcs,
                                       ed_ctx,
@@ -3111,6 +3116,12 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                       sb_ptr->ptree,
                                       md_ctx->sb_origin_y >> 2,
                                       md_ctx->sb_origin_x >> 2);
+                    svt_av1_rc_sb_rc_end_sb(pcs,
+                                            &ed_ctx->sb_rc,
+                                            x_sb_index,
+                                            sb_index,
+                                            ed_ctx->tot_size_units - sb_size_units_start,
+                                            ed_ctx->tot_total_rate - sb_rate_start);
                     if (pack_blks) {
                         pcs->sb_final_blk_arr_used += sb_ptr->final_blk_cnt;
                     }
@@ -3179,6 +3190,7 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         svt_release_mutex(pcs->intra_mutex);
 
         if (last_sb_flag) {
+            svt_av1_rc_sb_rc_finish(pcs);
             bool do_recode = false;
             if (scs->enc_ctx->recode_loop != DISALLOW_RECODE) {
                 recode_loop_decision_maker(pcs, scs, &do_recode);

@@ -3130,7 +3130,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
         int8_t qp_scale_factor = 0;
 
         // modulate the depth-removal level using: (1) tpl-information, specifically the SB delta-qp, and (2) the high-freq information
-        if (pcs->ppcs->frm_hdr.delta_q_params.delta_q_present || pcs->ppcs->r0_delta_qp_md) {
+        if ((pcs->ppcs->frm_hdr.delta_q_params.delta_q_present && !pcs->ppcs->sb_rc.delta_q) ||
+            pcs->ppcs->r0_delta_qp_md) {
             int diff = ctx->sb_ptr->qindex - quantizer_to_qindex[pcs->ppcs->picture_qp];
             if (diff <= -12) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 4);

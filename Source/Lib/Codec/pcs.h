@@ -159,6 +159,37 @@ typedef struct CdefFbList {
     CdefList dlist[(64 / 8) * (64 / 8)]; // max 8x8 sub-blocks in a 64x64 fb
 } CdefFbList;
 
+// sb_rate_control (rc_rtc_cbr.c): sums over coded superblocks
+typedef struct SbRcSums {
+    double bits; // coded bits
+    double plan_bits; // coded bits scaled to the planned qindex
+    double share; // expected share of the frame size
+} SbRcSums;
+
+typedef struct SbRcSuperblock {
+    SbRcSums row; // sums along the tile group row, up to and including this superblock
+    float    share;
+    float    plan_bits;
+    uint8_t  plan_qindex; // base_q_idx, or the cyclic refresh qindex
+} SbRcSuperblock;
+
+typedef struct SbRcSegment {
+    SbRcSums coded; // superblocks coded before the current one
+    double   tg_share; // expected share of the tile group
+} SbRcSegment;
+
+typedef struct SbRcFrame {
+    bool    active; // the control runs in this coding pass
+    bool    delta_q; // the control turned delta q on (not cyclic refresh)
+    bool    raised; // a superblock was coded above its planned qindex
+    uint8_t max_q;
+    uint8_t qeff; // uniform qindex with the estimated size of the coded mix
+    double  limit; // frame size limit (bits)
+    double  est; // rate control estimate at base_q_idx (bits), inter frames
+    double  unit_bits; // bits per size unit, inter frames
+    double  size_ratio; // estimated size of the coded mix relative to the plan
+} SbRcFrame;
+
 typedef struct PictureControlSet {
     /*!< Pointer to the dtor of the struct*/
     EbDctor                    dctor;
@@ -250,6 +281,8 @@ typedef struct PictureControlSet {
     uint8_t*               sb_64x64_mvp;
     uint8_t*               sb_min_sq_size;
     uint8_t*               sb_max_sq_size;
+    // sb_rate_control, per superblock
+    SbRcSuperblock* sb_rc_sb;
     // Blocks of sb_final_blk_arr_pool already holding coded SBs, when a single EncDec thread packs them
     uint32_t sb_final_blk_arr_used;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
@@ -896,6 +929,8 @@ typedef struct PictureParentControlSet {
     uint32_t* me_32x32_distortion;
     uint32_t* me_16x16_distortion;
     uint32_t* me_8x8_distortion;
+    // sb_rate_control: ME distortion of the 64 8x8 blocks of each 64x64 block (inter frames)
+    uint16_t* me_8x8_block_dist;
     // Global motion estimation results
     bool               is_global_motion[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
@@ -1127,6 +1162,7 @@ typedef struct PictureParentControlSet {
     int         low_cr_seen;
     uint64_t    pcs_total_rate;
     uint64_t    size_units; // frame-size predictor units of the coded frame (see rc_rtc_cbr.c)
+    SbRcFrame   sb_rc; // sb_rate_control
     uint8_t     first_pass_done;
     uint8_t     first_frame_in_minigop;
     TplControls tpl_ctrls;

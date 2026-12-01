@@ -1108,6 +1108,13 @@ typedef struct EbSvtAv1EncConfiguration {
      */
     uint8_t roi_map_block_size;
 
+    /**
+     * RTC CBR only: keep frames within max_intra_bitrate_pct / max_inter_bitrate_pct while they are coded, by raising
+     * the QP of the remaining superblocks, instead of re-encoding frames that exceed the limit.
+     * Default is false.
+     */
+    bool sb_rate_control;
+
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */
     uint8_t padding[128
@@ -1121,6 +1128,7 @@ typedef struct EbSvtAv1EncConfiguration {
         - sizeof(uint8_t) // max_allowed_consecutive_frames_skips
         - sizeof(uint8_t) // fast_decode_user_opts
         - sizeof(uint8_t) // roi_map_block_size
+        - sizeof(bool) // sb_rate_control
     ];
     // clang-format on
 } EbSvtAv1EncConfiguration;
