@@ -9,6 +9,9 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
+#include <string.h>
+
+#include "me_context.h"
 #include "pcs.h"
 #include "sequence_control_set.h"
 #include "entropy_coding.h"
@@ -48,21 +51,69 @@ static int NOINLINE get_min_ref_base_q_idx(PictureControlSet* pcs) {
     return q_idx;
 }
 
+// Bin of an 8x8 block statistic x, 4 bins per octave of 1 + x: 4 * floor(log2(1 + x)) plus the two bits below the
+// leading one. Values from 65534 up share the last bin, STAT8_BINS - 1.
+static int rtc_stat_bin(uint32_t x) {
+    const uint32_t v   = AOMMIN(x, 65534) + 1;
+    const int      msb = get_msb(v);
+    // The top three bits of v are 4 plus the two bits below the leading one
+    return 4 * (msb - 1) + (int)((v << (31 - msb)) >> 29);
+}
+
+// Value of x at the center of a bin of rtc_stat_bin()
+static double rtc_stat_bin_center(int bin) {
+    return (1 + ((bin & 3) + 0.5) / 4) * (double)(1u << (bin >> 2)) - 1;
+}
+
+// The 8x8 block j of 64x64 block b64 lies inside the picture
+static bool rtc_8x8_inside(const PictureParentControlSet* ppcs, uint32_t b64, int j) {
+    const B64Geom* geom = &ppcs->b64_geom[b64];
+    return geom->org_x + j % 8 * 8 < ppcs->aligned_width && geom->org_y + j / 8 * 8 < ppcs->aligned_height;
+}
+
+// Key frame size model, a Gaussian rate model of the 8x8 luma blocks:
+// bits = KF_MODEL_SCALE * sum over blocks of (log2(1 + variance / (KF_MODEL_Q2_WEIGHT * q^2)) + KF_MODEL_BLOCK_BITS)
+#define KF_MODEL_SCALE 15.25
+#define KF_MODEL_Q2_WEIGHT 0.02
+#define KF_MODEL_BLOCK_BITS 0.05
+
+static double rtc_key_frame_bits(const PictureParentControlSet* ppcs, double quantizer) {
+    const double d    = KF_MODEL_Q2_WEIGHT * quantizer * quantizer;
+    double       bits = 0;
+    for (int b = 0; b < STAT8_BINS; b++) {
+        if (ppcs->var8_hist[b]) {
+            bits += ppcs->var8_hist[b] * (log2(1 + rtc_stat_bin_center(b) / d) + KF_MODEL_BLOCK_BITS);
+        }
+    }
+    return KF_MODEL_SCALE * bits;
+}
+
+// Key frame histogram of the 8x8 luma variances from picture analysis
+static void rtc_var8_hist(PictureParentControlSet* ppcs) {
+    memset(ppcs->var8_hist, 0, sizeof(ppcs->var8_hist));
+    for (uint32_t i = 0; i < ppcs->b64_total_count; i++) {
+        const uint16_t* var = &ppcs->variance[i][ME_TIER_ZERO_PU_8x8_0];
+        for (int j = 0; j < 64; j++) {
+            if (rtc_8x8_inside(ppcs, i, j)) {
+                ppcs->var8_hist[rtc_stat_bin(var[j])]++;
+            }
+        }
+    }
+}
+
 // These are unscaled bits. To map into frame size see av1_estimate_frame_size()
 static double av1_estimate_bits_at_qindex(PictureControlSet* pcs, int qindex, double rcf, uint64_t me_dist) {
     EbBitDepth bit_depth = pcs->scs->encoder_bit_depth;
 
-    double  quantizer  = svt_av1_convert_qindex_to_q(qindex, bit_depth);
-    double  ref_scale  = 1.0;
-    int64_t complexity = 5600;
-
-    if (pcs->ppcs->frm_hdr.frame_type != KEY_FRAME) {
-        RATE_CONTROL* rc = &pcs->scs->enc_ctx->rc;
-
-        double ref_q = svt_av1_convert_qindex_to_q(rc->min_ref_base_q_idx, bit_depth);
-        ref_scale    = sqrt(ref_q) / quantizer;
-        complexity   = AOMMAX(me_dist, 64 * 64 / 4);
+    double quantizer = svt_av1_convert_qindex_to_q(qindex, bit_depth);
+    if (pcs->ppcs->frm_hdr.frame_type == KEY_FRAME) {
+        const FrameSize* frm_size = &pcs->ppcs->av1_cm->frm_size;
+        return rcf * rtc_key_frame_bits(pcs->ppcs, quantizer) * 512 / (frm_size->frame_width * frm_size->frame_height);
     }
+    RATE_CONTROL* rc         = &pcs->scs->enc_ctx->rc;
+    double        ref_q      = svt_av1_convert_qindex_to_q(rc->min_ref_base_q_idx, bit_depth);
+    double        ref_scale  = sqrt(ref_q) / quantizer;
+    int64_t       complexity = AOMMAX(me_dist, 64 * 64 / 4);
 
     return rcf * complexity * ref_scale / quantizer;
 }
@@ -538,6 +589,10 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
 
+    if (frame_is_intra_only(ppcs)) {
+        rtc_var8_hist(ppcs);
+    }
+
     bool full_update = pcs->picture_number == 0 || ppcs->seq_param_changed;
     bool soft_update = ppcs->bitrate_changed || ppcs->frame_rate_changed;
     if (full_update || soft_update) {
@@ -582,7 +637,7 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
             rc->mini_qop_size = 1 << (num_layers - 1);
             double inter_rcf  = rtc_initial_inter_rcf(pcs);
             for (int k = 0; k < rc->mini_qop_size + 1; k++) {
-                rc->rcf_values[k]   = k == 0 ? 0.7 : inter_rcf;
+                rc->rcf_values[k]   = k == 0 ? 1.0 : inter_rcf;
                 rc->rcf_kalman_P[k] = 1.0; // high initial uncertainty for fast convergence
                 rc->rcf_kalman_R[k] = 0.08;
             }

@@ -1263,8 +1263,11 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     object_ptr->b64_total_count       = picture_b64_width * picture_b64_height;
 
     if (init_data_ptr->calculate_variance) {
+        // RTC CBR rate control estimates key frames from the 8x8 variances (rc_rtc_cbr.c)
+        const bool rtc_cbr = init_data_ptr->static_config.rtc &&
+            init_data_ptr->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR;
         uint8_t block_count;
-        if (init_data_ptr->allintra || init_data_ptr->aq_mode == 1 || init_data_ptr->variance_octile) {
+        if (init_data_ptr->allintra || init_data_ptr->aq_mode == 1 || init_data_ptr->variance_octile || rtc_cbr) {
             block_count = 85;
         } else {
             block_count = 1;

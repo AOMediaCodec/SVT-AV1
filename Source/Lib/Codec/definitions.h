@@ -1673,6 +1673,8 @@ typedef enum FrameContextIndex {
 // Total number of QM sets stored
 #define QM_LEVEL_BITS 4
 #define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
+// RTC CBR rate control: bins of an 8x8 block statistic (rtc_stat_bin() in rc_rtc_cbr.c)
+#define STAT8_BINS 64
 // av1_loopfilter.h
 #define MAX_LOOP_FILTER 63
 #define SIMD_WIDTH 16

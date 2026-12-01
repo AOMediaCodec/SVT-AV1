@@ -408,15 +408,19 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
                                           mean_of32x32_squared_values_blocks[3]) >>
         2;
 
-    uint16_t* sb_var = pcs->variance[b64_idx];
-    if (scs->allintra || scs->static_config.aq_mode == 1 || scs->static_config.variance_octile) {
+    uint16_t*  sb_var        = pcs->variance[b64_idx];
+    const bool sub_variances = scs->allintra || scs->static_config.aq_mode == 1 || scs->static_config.variance_octile;
+    // RTC CBR rate control estimates key frames from the 8x8 variances (rc_rtc_cbr.c)
+    const bool rtc_cbr = scs->static_config.rtc && scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR;
+    if (sub_variances || rtc_cbr) {
         // 8x8 variances
         for (int blk_8x8_idx = 0, me_pu_idx = ME_TIER_ZERO_PU_8x8_0; blk_8x8_idx < 64; blk_8x8_idx++, me_pu_idx++) {
             sb_var[me_pu_idx] = (uint16_t)((mean_of_8x8_squared_values_blocks[blk_8x8_idx] -
                                             (mean_of8x8_blocks[blk_8x8_idx] * mean_of8x8_blocks[blk_8x8_idx])) >>
                                            VARIANCE_PRECISION);
         }
-
+    }
+    if (sub_variances) {
         // 16x16 variances
         for (int blk_16x16_idx = 0, me_pu_idx = ME_TIER_ZERO_PU_16x16_0; blk_16x16_idx < 16;
              blk_16x16_idx++, me_pu_idx++) {
