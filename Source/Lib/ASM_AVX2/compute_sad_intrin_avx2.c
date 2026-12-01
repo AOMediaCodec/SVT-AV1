@@ -24,11 +24,13 @@ uint32_t svt_aom_dc_sad_avx2(const uint8_t* src, uint32_t src_stride, const uint
     assert(size == 16 || size == 32 || size == 64);
     const __m128i zero     = _mm_setzero_si128();
     __m128i       edge_sum = zero;
-    for (uint32_t x = 0; x < size; x += 16) {
-        if (have_top) {
+    if (have_top) {
+        for (uint32_t x = 0; x < size; x += 16) {
             edge_sum = _mm_add_epi64(edge_sum, _mm_sad_epu8(_mm_loadu_si128((const __m128i*)(above + x)), zero));
         }
-        if (have_left) {
+    }
+    if (have_left) {
+        for (uint32_t x = 0; x < size; x += 16) {
             edge_sum = _mm_add_epi64(edge_sum, _mm_sad_epu8(_mm_loadu_si128((const __m128i*)(left + x)), zero));
         }
     }

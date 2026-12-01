@@ -25,11 +25,13 @@ uint32_t svt_aom_dc_sad_neon(const uint8_t* src, uint32_t src_stride, const uint
                              uint32_t size, bool have_top, bool have_left) {
     assert(size == 16 || size == 32 || size == 64);
     uint16x8_t edge_sum = vdupq_n_u16(0);
-    for (uint32_t x = 0; x < size; x += 16) {
-        if (have_top) {
+    if (have_top) {
+        for (uint32_t x = 0; x < size; x += 16) {
             edge_sum = vpadalq_u8(edge_sum, vld1q_u8(above + x));
         }
-        if (have_left) {
+    }
+    if (have_left) {
+        for (uint32_t x = 0; x < size; x += 16) {
             edge_sum = vpadalq_u8(edge_sum, vld1q_u8(left + x));
         }
     }
