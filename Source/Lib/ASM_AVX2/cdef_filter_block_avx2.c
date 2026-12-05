@@ -719,7 +719,7 @@ static void cdef_filter_block_8xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
                : load_4rows_x8(rp[0] + (OFF), rp[1] + (OFF), rp[2] + (OFF), rp[3] + (OFF)))
 
         const __m256i row = BND_LOAD(0);
-        __m256i       mn = row, mx = row, tap, av, c0, c1, c2, c3, csum;
+        __m256i       mn = row, mx = row, tap, av, c0, c1;
         __m256i       suma = _mm256_setzero_si256();
         __m256i       sumb = _mm256_setzero_si256();
 
@@ -747,7 +747,7 @@ static void cdef_filter_block_8xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
         if (pri_strength) {
             BND_TAP(0, 1, prithr, pridamp, primask, c0);
             BND_TAP(0, -1, prithr, pridamp, primask, c1);
-            csum = _mm256_add_epi8(c0, c1);
+            __m256i csum = _mm256_add_epi8(c0, c1);
             accum_taps(&suma, &sumb, pri_t0, csum);
             BND_TAP(1, 1, prithr, pridamp, primask, c0);
             BND_TAP(1, -1, prithr, pridamp, primask, c1);
@@ -755,11 +755,12 @@ static void cdef_filter_block_8xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
             accum_taps(&suma, &sumb, pri_t1, csum);
         }
         if (sec_strength) {
+            __m256i c2, c3;
             BND_TAP(2, 1, secthr, secdamp, secmask, c0);
             BND_TAP(2, -1, secthr, secdamp, secmask, c1);
             BND_TAP(4, 1, secthr, secdamp, secmask, c2);
             BND_TAP(4, -1, secthr, secdamp, secmask, c3);
-            csum = _mm256_add_epi8(_mm256_add_epi8(c0, c1), _mm256_add_epi8(c2, c3));
+            __m256i csum = _mm256_add_epi8(_mm256_add_epi8(c0, c1), _mm256_add_epi8(c2, c3));
             accum_taps(&suma, &sumb, sec_t0, csum);
             BND_TAP(3, 1, secthr, secdamp, secmask, c0);
             BND_TAP(3, -1, secthr, secdamp, secmask, c1);
@@ -828,7 +829,7 @@ static void cdef_filter_block_4xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
                                           *(const int*)(rp[3] + (OFF))))
 
         const __m256i row = LOAD4P(0);
-        __m256i       mn = row, mx = row, tap, av, c0, c1, c2, c3, csum;
+        __m256i       mn = row, mx = row, tap, av, c0, c1;
         __m256i       suma = _mm256_setzero_si256();
         __m256i       sumb = _mm256_setzero_si256();
 
@@ -856,7 +857,7 @@ static void cdef_filter_block_4xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
         if (pri_strength) {
             BND_TAP4(0, 1, prithr, pridamp, primask, c0);
             BND_TAP4(0, -1, prithr, pridamp, primask, c1);
-            csum = _mm256_add_epi8(c0, c1);
+            __m256i csum = _mm256_add_epi8(c0, c1);
             accum_taps(&suma, &sumb, pri_t0, csum);
             BND_TAP4(1, 1, prithr, pridamp, primask, c0);
             BND_TAP4(1, -1, prithr, pridamp, primask, c1);
@@ -864,11 +865,12 @@ static void cdef_filter_block_4xn_8_bounded_avx2(uint8_t* dst, int32_t dstride, 
             accum_taps(&suma, &sumb, pri_t1, csum);
         }
         if (sec_strength) {
+            __m256i c2, c3;
             BND_TAP4(2, 1, secthr, secdamp, secmask, c0);
             BND_TAP4(2, -1, secthr, secdamp, secmask, c1);
             BND_TAP4(4, 1, secthr, secdamp, secmask, c2);
             BND_TAP4(4, -1, secthr, secdamp, secmask, c3);
-            csum = _mm256_add_epi8(_mm256_add_epi8(c0, c1), _mm256_add_epi8(c2, c3));
+            __m256i csum = _mm256_add_epi8(_mm256_add_epi8(c0, c1), _mm256_add_epi8(c2, c3));
             accum_taps(&suma, &sumb, sec_t0, csum);
             BND_TAP4(3, 1, secthr, secdamp, secmask, c0);
             BND_TAP4(3, -1, secthr, secdamp, secmask, c1);
