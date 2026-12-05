@@ -139,10 +139,10 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
     }
     // Decrease the active_worse_quality where undershoot happens and active_worst_quality is greater than the input QP
     if (available_bit_ratio > available_frames_ratio + 20 && available_frames_ratio < 10 &&
-        rc->active_worst_quality > quantizer_to_qindex[scs->static_config.qp]) {
+        rc->active_worst_quality > quantizer_to_qindex[ppcs->effective_qp.qp]) {
         rc->active_worst_quality -= rc->active_worst_quality / 10;
     }
-    rc->active_worst_quality = CLIP3(quantizer_to_qindex[scs->static_config.qp],
+    rc->active_worst_quality = CLIP3(quantizer_to_qindex[ppcs->effective_qp.qp],
                                      quantizer_to_qindex[scs->static_config.max_qp_allowed],
                                      rc->active_worst_quality);
 
@@ -464,10 +464,10 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
     RATE_CONTROL*            rc       = &scs->enc_ctx->rc;
     PictureParentControlSet* ppcs     = pcs->ppcs;
     QuantizationParams*      q_params = &ppcs->frm_hdr.quantization_params;
+    const SvtAv1EffectiveQp  eff_qp   = ppcs->effective_qp;
 
-    uint8_t scs_qp = ppcs->is_startup_gop ? clamp_qp(scs, scs->static_config.qp + scs->static_config.startup_qp_offset)
-                                          : (uint8_t)scs->static_config.qp;
-    int     scs_qindex = clamp_qindex(scs, quantizer_to_qindex[scs_qp] + scs->static_config.extended_crf_qindex_offset);
+    uint8_t scs_qp = ppcs->is_startup_gop ? clamp_qp(scs, eff_qp.qp + scs->static_config.startup_qp_offset) : eff_qp.qp;
+    int     scs_qindex = clamp_qindex(scs, quantizer_to_qindex[scs_qp] + eff_qp.extended_crf_qindex_offset);
 
     // if RC mode is 0, fixed QP is used
     // QP scaling based on POC number for Flat IPPP structure
@@ -485,8 +485,13 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
                 if (pcs->picture_number == 0) {
                     rc->active_worst_quality = scs_qindex;
                     svt_av1_rc_init(scs);
+                } else if (!scs->static_config.max_bit_rate) {
+                    rc->active_worst_quality = scs_qindex;
                 }
-                new_qindex = crf_qindex_calc(pcs, rc, rc->active_worst_quality);
+                const int active_worst_quality = (scs->static_config.max_bit_rate && scs->static_config.num_zones)
+                    ? AOMMAX(rc->active_worst_quality, scs_qindex)
+                    : rc->active_worst_quality;
+                new_qindex                     = crf_qindex_calc(pcs, rc, active_worst_quality);
             } else { // if CQP
                 new_qindex = cqp_qindex_calc(pcs, scs_qindex);
             }
@@ -506,8 +511,8 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
         }
 
         // Extended CRF range (63.25 - 70), add offset to compress QP scaling
-        if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
-            new_qindex += (MAXQ - new_qindex) * scs->static_config.extended_crf_qindex_offset / 56;
+        if (eff_qp.qp == MAX_QP_VALUE && eff_qp.extended_crf_qindex_offset) {
+            new_qindex += (MAXQ - new_qindex) * eff_qp.extended_crf_qindex_offset / 56;
             new_qindex = clamp_qindex(scs, new_qindex);
         }
 
@@ -650,7 +655,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
     }
     // Decrease the active worse quality based on the projected frame size and max frame size
     else if (ppcs->projected_frame_size < ppcs->max_frame_size && ppcs->temporal_layer_index == 0 &&
-             ppcs->loop_count == 0 && rc->active_worst_quality > quantizer_to_qindex[scs->static_config.qp] &&
+             ppcs->loop_count == 0 && rc->active_worst_quality > quantizer_to_qindex[ppcs->effective_qp.qp] &&
              (available_bit_ratio > available_frames_ratio)) {
         if (ppcs->projected_frame_size < ppcs->max_frame_size / 3) {
             rc->active_worst_quality -= rc->active_worst_quality / 5;
@@ -660,7 +665,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
             rc->active_worst_quality -= rc->active_worst_quality / 12;
         }
 
-        rc->active_worst_quality = CLIP3(quantizer_to_qindex[scs->static_config.qp],
+        rc->active_worst_quality = CLIP3(quantizer_to_qindex[ppcs->effective_qp.qp],
                                          quantizer_to_qindex[scs->static_config.max_qp_allowed],
                                          rc->active_worst_quality);
     }

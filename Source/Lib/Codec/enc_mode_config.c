@@ -260,10 +260,8 @@ static void set_hme_search_params(PictureParentControlSet* pcs, MeContext* me_ct
     }
     // Modulate the HME search-area using qp
     uint32_t q_weight, q_weight_denom;
-    svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.hme_qp_based_th_scaling,
-                                            &q_weight,
-                                            &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+    svt_aom_get_qp_based_th_scaling_factors(
+        pcs->scs->qp_based_th_scaling_ctrls.hme_qp_based_th_scaling, &q_weight, &q_weight_denom, pcs->effective_qp.qp);
     me_ctx->hme_l0_sa.sa_min.width  = MAX(8,
                                           DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_min.width * q_weight, q_weight_denom));
     me_ctx->hme_l0_sa.sa_min.height = MAX(8,
@@ -343,7 +341,7 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
     }
     uint32_t q_weight, q_weight_denom;
     svt_aom_get_qp_based_th_scaling_factors(
-        scs->qp_based_th_scaling_ctrls.me_qp_based_th_scaling, &q_weight, &q_weight_denom, scs->static_config.qp);
+        scs->qp_based_th_scaling_ctrls.me_qp_based_th_scaling, &q_weight, &q_weight_denom, pcs->effective_qp.qp);
     me_ctx->me_sa.sa_min.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.width * q_weight, q_weight_denom));
     me_ctx->me_sa.sa_min.height = MAX(3, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.height * q_weight, q_weight_denom));
     me_ctx->me_sa.sa_max.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_max.width * q_weight, q_weight_denom));
@@ -692,7 +690,7 @@ static void tf_set_me_hme_params_oq(MeContext* me_ctx, PictureParentControlSet* 
         svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.tf_me_qp_based_th_scaling,
                                                 &q_weight,
                                                 &q_weight_denom,
-                                                pcs->scs->static_config.qp);
+                                                pcs->effective_qp.qp);
         me_ctx->me_sa.sa_min.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.width * q_weight, q_weight_denom));
         me_ctx->me_sa.sa_min.height = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.height * q_weight, q_weight_denom));
         me_ctx->me_sa.sa_max.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_max.width * q_weight, q_weight_denom));
@@ -5459,13 +5457,14 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nsq_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->ppcs->effective_qp.qp);
     nsq_search_ctrls->component_multiple_th = DIVIDE_AND_ROUND(nsq_search_ctrls->component_multiple_th * q_weight,
                                                                q_weight_denom);
     nsq_search_ctrls->nsq_split_cost_th     = DIVIDE_AND_ROUND(nsq_search_ctrls->nsq_split_cost_th * q_weight,
                                                                q_weight_denom);
-    int max_part0_to_part1_dev_offset       = 5;
-    max_part0_to_part1_dev_offset = DIVIDE_AND_ROUND(max_part0_to_part1_dev_offset * q_weight, q_weight_denom);
+
+    int max_part0_to_part1_dev_offset = 5;
+    max_part0_to_part1_dev_offset     = DIVIDE_AND_ROUND(max_part0_to_part1_dev_offset * q_weight, q_weight_denom);
     nsq_search_ctrls->max_part0_to_part1_dev = MAX(
         (int)((int)nsq_search_ctrls->max_part0_to_part1_dev - max_part0_to_part1_dev_offset), 0);
     if (ctx->pd_pass == PD_PASS_0) {
@@ -7221,7 +7220,7 @@ static void get_max_block_size_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.cap_max_size_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->ppcs->effective_qp.qp);
 
     uint32_t me_var_th = (base_me_var_th == (uint32_t)~0) ? base_me_var_th
                                                           : DIVIDE_AND_ROUND(base_me_var_th * q_weight, q_weight_denom);
@@ -7262,7 +7261,7 @@ static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.cap_max_size_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->ppcs->effective_qp.qp);
 
     uint16_t var_th_cap = (base_var_th_cap == (uint16_t)~0)
         ? base_var_th_cap
@@ -8810,11 +8809,11 @@ static void set_pic_pd0_lvl_default(PictureControlSet* pcs, EncMode enc_mode) {
     uint8_t                  qp_band_idx        = 0;
     const uint8_t            seq_qp_mod         = pcs->scs->seq_qp_mod;
 
-    if (pcs->scs->static_config.qp <= 27) {
+    if (ppcs->effective_qp.qp <= 27) {
         qp_band_idx = 0;
-    } else if (pcs->scs->static_config.qp <= 39) {
+    } else if (ppcs->effective_qp.qp <= 39) {
         qp_band_idx = 1;
-    } else if (pcs->scs->static_config.qp <= 43) {
+    } else if (ppcs->effective_qp.qp <= 43) {
         qp_band_idx = 2;
     } else {
         qp_band_idx = 3;
@@ -9120,7 +9119,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const uint32_t           hierarchical_levels = ppcs->hierarchical_levels;
     const bool               transition_present  = (ppcs->transition_present == 1);
     const bool               is_not_last_layer   = !ppcs->is_highest_layer;
-    const uint32_t           sq_qp               = scs->static_config.qp;
+    const uint32_t           sq_qp               = ppcs->effective_qp.qp;
 
     //MFMV
     uint8_t mfmv_level = 0;
@@ -9385,7 +9384,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_default(enc_mode, pcs->coeff_lvl);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_default(pcs, enc_mode, pcs->coeff_lvl, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_default(pcs, enc_mode, pcs->coeff_lvl, ppcs->effective_qp.qp);
 
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
@@ -9671,11 +9670,11 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Max lambda weight increase: 28 * 28 = 784
     // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
     // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
+    if (ppcs->effective_qp.qp == MAX_QP_VALUE && ppcs->effective_qp.extended_crf_qindex_offset) {
         if (pcs->lambda_weight == 0) {
             pcs->lambda_weight = LAMBDA_WEIGHT_NEUTRAL;
         }
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
+        pcs->lambda_weight += ppcs->effective_qp.extended_crf_qindex_offset * 28;
     }
 
     uint8_t dlf_level = 0;
@@ -9722,7 +9721,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     const uint8_t            sc_class5          = ppcs->sc_class5;
     const uint8_t            fast_decode        = scs->static_config.fast_decode;
     const bool               transition_present = (ppcs->transition_present == 1);
-    const uint32_t           sq_qp              = scs->static_config.qp;
+    const uint32_t           sq_qp              = ppcs->effective_qp.qp;
     const bool               use_flat_ipp       = ppcs->hierarchical_levels == 0; // rtc path, so rtc is true
 #if FTR_RTC_INTER_PALETTE
     // Frame-idle gate for inter-frame palette. norm_me_dist is written post-ME (initial RC), so this
@@ -9959,7 +9958,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_rtc();
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_rtc(pcs, pcs->coeff_lvl, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_rtc(pcs, pcs->coeff_lvl, ppcs->effective_qp.qp);
 
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
@@ -10117,11 +10116,11 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Max lambda weight increase: 28 * 28 = 784
     // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
     // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
+    if (ppcs->effective_qp.qp == MAX_QP_VALUE && ppcs->effective_qp.extended_crf_qindex_offset) {
         if (pcs->lambda_weight == 0) {
             pcs->lambda_weight = LAMBDA_WEIGHT_NEUTRAL;
         }
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
+        pcs->lambda_weight += ppcs->effective_qp.extended_crf_qindex_offset * 28;
     }
 
     uint8_t dlf_level = 0;
@@ -10262,7 +10261,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_allintra(enc_mode);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_allintra(pcs, enc_mode, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_allintra(pcs, enc_mode, ppcs->effective_qp.qp);
 
     //set the txs level
     if (enc_mode <= ENC_M3) {
@@ -10361,11 +10360,11 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     // Max lambda weight increase: 28 * 28 = 784
     // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
     // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
+    if (ppcs->effective_qp.qp == MAX_QP_VALUE && ppcs->effective_qp.extended_crf_qindex_offset) {
         if (pcs->lambda_weight == 0) {
             pcs->lambda_weight = LAMBDA_WEIGHT_NEUTRAL;
         }
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
+        pcs->lambda_weight += ppcs->effective_qp.extended_crf_qindex_offset * 28;
     }
     // Set the dlf level
     uint8_t dlf_level = 0;
