@@ -294,13 +294,12 @@ class SumSquareTest : public ::testing::TestWithParam<SUM_SQUARE_FUNC> {
   protected:
     static void run_const_test() {
         int16_t mem[256];
-        uint32_t res;
         for (int16_t v = 0; v < 256; ++v) {
             for (int i = 0; i < 256; ++i)
                 mem[i] = v;
 
             SUM_SQUARE_FUNC sum_square_func = GetParam();
-            res = sum_square_func(mem);
+            uint32_t res = sum_square_func(mem);
             ASSERT_EQ(res, 256u * (v * v))
                 << "Error at sum test in const value: " << v;
         }

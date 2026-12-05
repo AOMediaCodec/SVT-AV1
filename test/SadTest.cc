@@ -1616,7 +1616,6 @@ class SADTestSubSample16bit
         uint32_t sad_ref = 0;
         uint32_t sad_test = 0;
 
-        double time_c, time_o;
         uint64_t start_time_seconds, start_time_useconds;
         uint64_t middle_time_seconds, middle_time_useconds;
         uint64_t finish_time_seconds, finish_time_useconds;
@@ -1643,12 +1642,12 @@ class SADTestSubSample16bit
 
             EXPECT_EQ(sad_ref, sad_test) << area_width << "x" << area_height;
 
-            time_c =
+            double time_c =
                 svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         middle_time_seconds,
                                                         middle_time_useconds);
-            time_o =
+            double time_o =
                 svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                         middle_time_useconds,
                                                         finish_time_seconds,
