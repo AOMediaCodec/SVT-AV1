@@ -1442,7 +1442,7 @@ SIMD_INLINE void update_leftover8_1024_pel(const __m256i sums256[2], const int32
     }
 }
 
-SIMD_INLINE void update_leftover_1024_pel(const __m256i sums256[2], const int16_t search_area_width, const int32_t x,
+SIMD_INLINE void update_leftover_1024_pel(const __m256i sums256[2], const int16_t search_area_width, int32_t x,
                                           const int32_t y, const uint32_t leftover, const __m128i mask,
                                           uint32_t* const best_s, int32_t* const best_x, int32_t* const best_y) {
     const __m256i  sum256 = _mm256_adds_epu16(sums256[0], sums256[1]);
@@ -1452,28 +1452,27 @@ SIMD_INLINE void update_leftover_1024_pel(const __m256i sums256[2], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
-            *best_x = xx + _mm_extract_epi16(minpos, 1);
+            *best_x = x + _mm_extract_epi16(minpos, 1);
             *best_y = y;
         } else { // overflow
-            const int32_t num = xx + ((leftover < 4) ? leftover : 4);
+            const int32_t num = x + ((leftover < 4) ? leftover : 4);
             __m128i       sads[2];
 
             add16x8x2to32bit(sums256, sads);
 
             do {
-                UPDATE_BEST(sads[0], 0, xx, *best_s, *best_x, *best_y);
+                UPDATE_BEST(sads[0], 0, x, *best_s, *best_x, *best_y);
                 sads[0] = _mm_srli_si128(sads[0], 4);
-            } while (++xx < num);
+            } while (++x < num);
 
-            while (xx < search_area_width) {
-                UPDATE_BEST(sads[1], 0, xx, *best_s, *best_x, *best_y);
+            while (x < search_area_width) {
+                UPDATE_BEST(sads[1], 0, x, *best_s, *best_x, *best_y);
                 sads[1] = _mm_srli_si128(sads[1], 4);
-                xx++;
+                x++;
             }
         }
     }
@@ -1502,7 +1501,7 @@ SIMD_INLINE void update_leftover8_1536_pel(const __m256i sums256[3], const int32
     }
 }
 
-SIMD_INLINE void update_leftover_1536_pel(const __m256i sums256[3], const int16_t search_area_width, const int32_t x,
+SIMD_INLINE void update_leftover_1536_pel(const __m256i sums256[3], const int16_t search_area_width, int32_t x,
                                           const int32_t y, const uint32_t leftover, const __m128i mask,
                                           uint32_t* const best_s, int32_t* const best_x, int32_t* const best_y) {
     const __m256i  sum01  = _mm256_adds_epu16(sums256[0], sums256[1]);
@@ -1513,28 +1512,27 @@ SIMD_INLINE void update_leftover_1536_pel(const __m256i sums256[3], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
-            *best_x = xx + _mm_extract_epi16(minpos, 1);
+            *best_x = x + _mm_extract_epi16(minpos, 1);
             *best_y = y;
         } else { // overflow
-            const int32_t num = xx + ((leftover < 4) ? leftover : 4);
+            const int32_t num = x + ((leftover < 4) ? leftover : 4);
             __m128i       sads[2];
 
             add16x8x3to32bit(sums256, sads);
 
             do {
-                UPDATE_BEST(sads[0], 0, xx, *best_s, *best_x, *best_y);
+                UPDATE_BEST(sads[0], 0, x, *best_s, *best_x, *best_y);
                 sads[0] = _mm_srli_si128(sads[0], 4);
-            } while (++xx < num);
+            } while (++x < num);
 
-            while (xx < search_area_width) {
-                UPDATE_BEST(sads[1], 0, xx, *best_s, *best_x, *best_y);
+            while (x < search_area_width) {
+                UPDATE_BEST(sads[1], 0, x, *best_s, *best_x, *best_y);
                 sads[1] = _mm_srli_si128(sads[1], 4);
-                xx++;
+                x++;
             }
         }
     }
@@ -1564,7 +1562,7 @@ SIMD_INLINE void update_leftover8_2048_pel(const __m256i sums256[4], const int32
     }
 }
 
-SIMD_INLINE void update_leftover_2048_pel(const __m256i sums256[4], const int16_t search_area_width, const int32_t x,
+SIMD_INLINE void update_leftover_2048_pel(const __m256i sums256[4], const int16_t search_area_width, int32_t x,
                                           const int32_t y, const uint32_t leftover, const __m128i mask,
                                           uint32_t* const best_s, int32_t* const best_x, int32_t* const best_y) {
     const __m256i  sum01  = _mm256_adds_epu16(sums256[0], sums256[1]);
@@ -1576,28 +1574,27 @@ SIMD_INLINE void update_leftover_2048_pel(const __m256i sums256[4], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
-            *best_x = xx + _mm_extract_epi16(minpos, 1);
+            *best_x = x + _mm_extract_epi16(minpos, 1);
             *best_y = y;
         } else { // overflow
-            const int32_t num = xx + ((leftover < 4) ? leftover : 4);
+            const int32_t num = x + ((leftover < 4) ? leftover : 4);
             __m128i       sads[2];
 
             add16x8x4to32bit(sums256, sads);
 
             do {
-                UPDATE_BEST(sads[0], 0, xx, *best_s, *best_x, *best_y);
+                UPDATE_BEST(sads[0], 0, x, *best_s, *best_x, *best_y);
                 sads[0] = _mm_srli_si128(sads[0], 4);
-            } while (++xx < num);
+            } while (++x < num);
 
-            while (xx < search_area_width) {
-                UPDATE_BEST(sads[1], 0, xx, *best_s, *best_x, *best_y);
+            while (x < search_area_width) {
+                UPDATE_BEST(sads[1], 0, x, *best_s, *best_x, *best_y);
                 sads[1] = _mm_srli_si128(sads[1], 4);
-                xx++;
+                x++;
             }
         }
     }
