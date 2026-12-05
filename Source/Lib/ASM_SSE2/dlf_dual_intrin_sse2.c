@@ -123,7 +123,7 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
                                                        __m128i* limit, __m128i* thresh) {
     const __m128i zero = _mm_setzero_si128();
     const __m128i one  = _mm_set1_epi8(1);
-    __m128i       mask, hev, flat, flat2;
+    __m128i       mask, hev, flat;
     __m128i       qs0ps0, qs1ps1;
     __m128i       p1p0, q1q0, qs1qs0, ps1ps0;
     __m128i       abs_p1p0;
@@ -170,10 +170,6 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
     qs1ps1 = _mm_unpackhi_epi64(ps1ps0, qs1qs0);
     // loopfilter done
 
-    __m128i flat2_q5p5, flat2_q4p4, flat2_q3p3, flat2_q2p2;
-    __m128i flat2_q1p1, flat2_q0p0, flat_q2p2, flat_q1p1, flat_q0p0;
-
-    __m128i work;
     flat = _mm_max_epu8(abs_diff(*q2p2, *q0p0), abs_diff(*q3p3, *q0p0));
     flat = _mm_max_epu8(abs_p1p0, flat);
     flat = _mm_max_epu8(flat, _mm_srli_si128(flat, 8));
@@ -224,12 +220,12 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             _mm_add_epi16(pixelFilter_p, _mm_add_epi16(_mm_add_epi16(p6_16, p0_16), _mm_add_epi16(p1_16, q0_16))), 4);
         res_q = _mm_srli_epi16(
             _mm_add_epi16(pixelFilter_p, _mm_add_epi16(_mm_add_epi16(q6_16, q0_16), _mm_add_epi16(p0_16, q1_16))), 4);
-        flat2_q0p0 = _mm_packus_epi16(res_p, res_q);
+        __m128i flat2_q0p0 = _mm_packus_epi16(res_p, res_q);
 
         res_p = _mm_srli_epi16(_mm_add_epi16(pixetFilter_p2p1p0, _mm_add_epi16(p3_16, p0_16)), 3);
         res_q = _mm_srli_epi16(_mm_add_epi16(pixetFilter_p2p1p0, _mm_add_epi16(q3_16, q0_16)), 3);
 
-        flat_q0p0 = _mm_packus_epi16(res_p, res_q);
+        __m128i flat_q0p0 = _mm_packus_epi16(res_p, res_q);
 
         sum_p6 = _mm_add_epi16(p6_16, p6_16);
         sum_q6 = _mm_add_epi16(q6_16, q6_16);
@@ -243,13 +239,13 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             _mm_add_epi16(pixelFilter_p, _mm_add_epi16(sum_p6, _mm_add_epi16(p1_16, _mm_add_epi16(p2_16, p0_16)))), 4);
         res_q = _mm_srli_epi16(
             _mm_add_epi16(pixelFilter_q, _mm_add_epi16(sum_q6, _mm_add_epi16(q1_16, _mm_add_epi16(q0_16, q2_16)))), 4);
-        flat2_q1p1 = _mm_packus_epi16(res_p, res_q);
+        __m128i flat2_q1p1 = _mm_packus_epi16(res_p, res_q);
 
         pixetFilter_q2q1q0 = _mm_sub_epi16(pixetFilter_p2p1p0, p2_16);
         pixetFilter_p2p1p0 = _mm_sub_epi16(pixetFilter_p2p1p0, q2_16);
         res_p              = _mm_srli_epi16(_mm_add_epi16(pixetFilter_p2p1p0, _mm_add_epi16(sum_p3, p1_16)), 3);
         res_q              = _mm_srli_epi16(_mm_add_epi16(pixetFilter_q2q1q0, _mm_add_epi16(sum_q3, q1_16)), 3);
-        flat_q1p1          = _mm_packus_epi16(res_p, res_q);
+        __m128i flat_q1p1  = _mm_packus_epi16(res_p, res_q);
 
         pixetFilter_p2p1p0 = _mm_sub_epi16(pixetFilter_p2p1p0, q1_16);
         pixetFilter_q2q1q0 = _mm_sub_epi16(pixetFilter_q2q1q0, p1_16);
@@ -257,18 +253,18 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
         sum_p3 = _mm_add_epi16(sum_p3, p3_16);
         sum_q3 = _mm_add_epi16(sum_q3, q3_16);
 
-        res_p     = _mm_srli_epi16(_mm_add_epi16(pixetFilter_p2p1p0, _mm_add_epi16(sum_p3, p2_16)), 3);
-        res_q     = _mm_srli_epi16(_mm_add_epi16(pixetFilter_q2q1q0, _mm_add_epi16(sum_q3, q2_16)), 3);
-        flat_q2p2 = _mm_packus_epi16(res_p, res_q);
+        res_p             = _mm_srli_epi16(_mm_add_epi16(pixetFilter_p2p1p0, _mm_add_epi16(sum_p3, p2_16)), 3);
+        res_q             = _mm_srli_epi16(_mm_add_epi16(pixetFilter_q2q1q0, _mm_add_epi16(sum_q3, q2_16)), 3);
+        __m128i flat_q2p2 = _mm_packus_epi16(res_p, res_q);
 
         // work with flat2
-        flat2 = _mm_max_epu8(abs_diff(*q4p4, *q0p0), abs_diff(*q5p5, *q0p0));
-        work  = abs_diff(*q6p6, *q0p0);
-        flat2 = _mm_max_epu8(work, flat2);
-        flat2 = _mm_max_epu8(flat2, _mm_srli_si128(flat2, 8));
-        flat2 = _mm_subs_epu8(flat2, one);
-        flat2 = _mm_cmpeq_epi8(flat2, zero);
-        flat2 = _mm_and_si128(flat2, flat); // flat2 & flat & mask
+        __m128i flat2 = _mm_max_epu8(abs_diff(*q4p4, *q0p0), abs_diff(*q5p5, *q0p0));
+        __m128i work  = abs_diff(*q6p6, *q0p0);
+        flat2         = _mm_max_epu8(work, flat2);
+        flat2         = _mm_max_epu8(flat2, _mm_srli_si128(flat2, 8));
+        flat2         = _mm_subs_epu8(flat2, one);
+        flat2         = _mm_cmpeq_epi8(flat2, zero);
+        flat2         = _mm_and_si128(flat2, flat); // flat2 & flat & mask
 
         // ~~~~~~~~~~ apply flat ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
         flat      = _mm_unpacklo_epi64(flat, flat);
@@ -297,7 +293,7 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             res_q = _mm_srli_epi16(
                 _mm_add_epi16(pixelFilter_q, _mm_add_epi16(sum_q6, _mm_add_epi16(q2_16, _mm_add_epi16(q1_16, q3_16)))),
                 4);
-            flat2_q2p2 = _mm_packus_epi16(res_p, res_q);
+            __m128i flat2_q2p2 = _mm_packus_epi16(res_p, res_q);
 
             sum_p6 = _mm_add_epi16(sum_p6, p6_16);
             sum_q6 = _mm_add_epi16(sum_q6, q6_16);
@@ -311,7 +307,7 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             res_q = _mm_srli_epi16(
                 _mm_add_epi16(pixelFilter_q, _mm_add_epi16(sum_q6, _mm_add_epi16(q3_16, _mm_add_epi16(q2_16, q4_16)))),
                 4);
-            flat2_q3p3 = _mm_packus_epi16(res_p, res_q);
+            __m128i flat2_q3p3 = _mm_packus_epi16(res_p, res_q);
 
             sum_p6 = _mm_add_epi16(sum_p6, p6_16);
             sum_q6 = _mm_add_epi16(sum_q6, q6_16);
@@ -325,7 +321,7 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             res_q = _mm_srli_epi16(
                 _mm_add_epi16(pixelFilter_q, _mm_add_epi16(sum_q6, _mm_add_epi16(q4_16, _mm_add_epi16(q3_16, q5_16)))),
                 4);
-            flat2_q4p4 = _mm_packus_epi16(res_p, res_q);
+            __m128i flat2_q4p4 = _mm_packus_epi16(res_p, res_q);
 
             sum_p6        = _mm_add_epi16(sum_p6, p6_16);
             sum_q6        = _mm_add_epi16(sum_q6, q6_16);
@@ -338,7 +334,7 @@ static AOM_FORCE_INLINE void lpf_internal_14_dual_sse2(__m128i* q6p6, __m128i* q
             res_q = _mm_srli_epi16(
                 _mm_add_epi16(pixelFilter_q, _mm_add_epi16(sum_q6, _mm_add_epi16(q5_16, _mm_add_epi16(q6_16, q4_16)))),
                 4);
-            flat2_q5p5 = _mm_packus_epi16(res_p, res_q);
+            __m128i flat2_q5p5 = _mm_packus_epi16(res_p, res_q);
 
             // wide flat
             // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -379,9 +375,7 @@ static AOM_FORCE_INLINE void lpf_internal_6_dual_sse2(__m128i* p2, __m128i* q2, 
                                                       __m128i* limit, __m128i* thresh) {
     const __m128i zero = _mm_setzero_si128();
     __m128i       mask, hev, flat;
-    __m128i       q2p2, q1p1, q0p0, flat_p1p0, flat_q0q1;
-    __m128i       p2_16, q2_16, p1_16, q1_16, p0_16, q0_16;
-    __m128i       ps1ps0, qs1qs0;
+    __m128i       q2p2, q1p1, q0p0;
 
     q2p2 = _mm_unpacklo_epi64(*p2, *q2);
     q1p1 = _mm_unpacklo_epi64(*p1, *q1);
@@ -450,12 +444,12 @@ static AOM_FORCE_INLINE void lpf_internal_6_dual_sse2(__m128i* p2, __m128i* q2, 
     if (0xffff != _mm_movemask_epi8(_mm_cmpeq_epi8(flat, zero))) {
         const __m128i four = _mm_set1_epi16(4);
         __m128i       workp_a, workp_b, workp_shft0, workp_shft1;
-        p2_16 = _mm_unpacklo_epi8(*p2, zero);
-        p1_16 = _mm_unpacklo_epi8(*p1, zero);
-        p0_16 = _mm_unpacklo_epi8(*p0, zero);
-        q0_16 = _mm_unpacklo_epi8(*q0, zero);
-        q1_16 = _mm_unpacklo_epi8(*q1, zero);
-        q2_16 = _mm_unpacklo_epi8(*q2, zero);
+        __m128i       p2_16 = _mm_unpacklo_epi8(*p2, zero);
+        __m128i       p1_16 = _mm_unpacklo_epi8(*p1, zero);
+        __m128i       p0_16 = _mm_unpacklo_epi8(*p0, zero);
+        __m128i       q0_16 = _mm_unpacklo_epi8(*q0, zero);
+        __m128i       q1_16 = _mm_unpacklo_epi8(*q1, zero);
+        __m128i       q2_16 = _mm_unpacklo_epi8(*q2, zero);
 
         // op1
         workp_a = _mm_add_epi16(_mm_add_epi16(p0_16, p0_16), _mm_add_epi16(p1_16, p1_16)); // p0 *2 + p1 * 2
@@ -472,7 +466,7 @@ static AOM_FORCE_INLINE void lpf_internal_6_dual_sse2(__m128i* p2, __m128i* q2, 
                                     workp_b); // p2 + p0 * 2 + p1 * 2 + q0 * 2 + q1 + 4
         workp_shft1 = _mm_srli_epi16(workp_a, 3);
 
-        flat_p1p0 = _mm_packus_epi16(workp_shft1, workp_shft0);
+        __m128i flat_p1p0 = _mm_packus_epi16(workp_shft1, workp_shft0);
 
         // oq0
         workp_a     = _mm_sub_epi16(_mm_sub_epi16(workp_a, p2_16),
@@ -488,15 +482,15 @@ static AOM_FORCE_INLINE void lpf_internal_6_dual_sse2(__m128i* p2, __m128i* q2, 
         workp_shft1 = _mm_srli_epi16(_mm_add_epi16(workp_a, workp_b),
                                      3); // p0  + q0 * 2 + q1 * 2 + q2 * 3 + 4
 
-        flat_q0q1 = _mm_packus_epi16(workp_shft0, workp_shft1);
+        __m128i flat_q0q1 = _mm_packus_epi16(workp_shft0, workp_shft1);
 
-        qs1qs0 = _mm_andnot_si128(flat, *q1q0);
-        *q1q0  = _mm_and_si128(flat, flat_q0q1);
-        *q1q0  = _mm_or_si128(qs1qs0, *q1q0);
+        __m128i qs1qs0 = _mm_andnot_si128(flat, *q1q0);
+        *q1q0          = _mm_and_si128(flat, flat_q0q1);
+        *q1q0          = _mm_or_si128(qs1qs0, *q1q0);
 
-        ps1ps0 = _mm_andnot_si128(flat, *p1p0);
-        *p1p0  = _mm_and_si128(flat, flat_p1p0);
-        *p1p0  = _mm_or_si128(ps1ps0, *p1p0);
+        __m128i ps1ps0 = _mm_andnot_si128(flat, *p1p0);
+        *p1p0          = _mm_and_si128(flat, flat_p1p0);
+        *p1p0          = _mm_or_si128(ps1ps0, *p1p0);
     }
 }
 
@@ -532,10 +526,9 @@ static AOM_FORCE_INLINE void lpf_internal_8_dual_sse2(__m128i* p3, __m128i* q3, 
                                                       __m128i* thresh) {
     const __m128i zero = _mm_setzero_si128();
     __m128i       mask, hev, flat;
-    __m128i       p2_16, q2_16, p1_16, p0_16, q0_16, q1_16, p3_16, q3_16, q3p3, flat_p1p0, flat_q0q1;
+    __m128i       q3p3;
     __m128i       q2p2, q1p1, q0p0;
-    __m128i       q1q0, p1p0, ps1ps0, qs1qs0;
-    __m128i       work_pq, opq2, pq2;
+    __m128i       q1q0, p1p0;
 
     q3p3 = _mm_unpacklo_epi64(*p3, *q3);
     q2p2 = _mm_unpacklo_epi64(*p2, *q2);
@@ -609,14 +602,14 @@ static AOM_FORCE_INLINE void lpf_internal_8_dual_sse2(__m128i* p3, __m128i* q3, 
         const __m128i four = _mm_set1_epi16(4);
 
         __m128i workp_a, workp_b, workp_shft0, workp_shft1, workp_shft2;
-        p2_16 = _mm_unpacklo_epi8(*p2, zero);
-        p1_16 = _mm_unpacklo_epi8(*p1, zero);
-        p0_16 = _mm_unpacklo_epi8(*p0, zero);
-        q0_16 = _mm_unpacklo_epi8(*q0, zero);
-        q1_16 = _mm_unpacklo_epi8(*q1, zero);
-        q2_16 = _mm_unpacklo_epi8(*q2, zero);
-        p3_16 = _mm_unpacklo_epi8(*p3, zero);
-        q3_16 = _mm_unpacklo_epi8(*q3, zero);
+        __m128i p2_16 = _mm_unpacklo_epi8(*p2, zero);
+        __m128i p1_16 = _mm_unpacklo_epi8(*p1, zero);
+        __m128i p0_16 = _mm_unpacklo_epi8(*p0, zero);
+        __m128i q0_16 = _mm_unpacklo_epi8(*q0, zero);
+        __m128i q1_16 = _mm_unpacklo_epi8(*q1, zero);
+        __m128i q2_16 = _mm_unpacklo_epi8(*q2, zero);
+        __m128i p3_16 = _mm_unpacklo_epi8(*p3, zero);
+        __m128i q3_16 = _mm_unpacklo_epi8(*q3, zero);
 
         // op2
         workp_a     = _mm_add_epi16(_mm_add_epi16(p3_16, p3_16), _mm_add_epi16(p2_16, p1_16));
@@ -633,7 +626,7 @@ static AOM_FORCE_INLINE void lpf_internal_8_dual_sse2(__m128i* p3, __m128i* q3, 
         workp_b     = _mm_add_epi16(_mm_sub_epi16(workp_b, p1_16), p0_16);
         workp_shft1 = _mm_srli_epi16(_mm_add_epi16(workp_a, workp_b), 3);
 
-        flat_p1p0 = _mm_packus_epi16(workp_shft1, workp_shft0);
+        __m128i flat_p1p0 = _mm_packus_epi16(workp_shft1, workp_shft0);
 
         // oq0
         workp_a     = _mm_add_epi16(_mm_sub_epi16(workp_a, p3_16), q3_16);
@@ -645,27 +638,27 @@ static AOM_FORCE_INLINE void lpf_internal_8_dual_sse2(__m128i* p3, __m128i* q3, 
         workp_b     = _mm_add_epi16(_mm_sub_epi16(workp_b, q0_16), q1_16);
         workp_shft1 = _mm_srli_epi16(_mm_add_epi16(workp_a, workp_b), 3);
 
-        flat_q0q1 = _mm_packus_epi16(workp_shft0, workp_shft1);
+        __m128i flat_q0q1 = _mm_packus_epi16(workp_shft0, workp_shft1);
 
         // oq2
         workp_a     = _mm_add_epi16(_mm_sub_epi16(workp_a, p1_16), q3_16);
         workp_b     = _mm_add_epi16(_mm_sub_epi16(workp_b, q1_16), q2_16);
         workp_shft1 = _mm_srli_epi16(_mm_add_epi16(workp_a, workp_b), 3);
 
-        opq2 = _mm_packus_epi16(workp_shft2, workp_shft1);
+        __m128i opq2 = _mm_packus_epi16(workp_shft2, workp_shft1);
 
-        work_pq = _mm_andnot_si128(flat, q2p2);
-        pq2     = _mm_and_si128(flat, opq2);
-        *p2     = _mm_or_si128(work_pq, pq2);
-        *q2     = _mm_srli_si128(*p2, 8);
+        __m128i work_pq = _mm_andnot_si128(flat, q2p2);
+        __m128i pq2     = _mm_and_si128(flat, opq2);
+        *p2             = _mm_or_si128(work_pq, pq2);
+        *q2             = _mm_srli_si128(*p2, 8);
 
-        qs1qs0    = _mm_andnot_si128(flat, *q1q0_out);
-        q1q0      = _mm_and_si128(flat, flat_q0q1);
-        *q1q0_out = _mm_or_si128(qs1qs0, q1q0);
+        __m128i qs1qs0 = _mm_andnot_si128(flat, *q1q0_out);
+        q1q0           = _mm_and_si128(flat, flat_q0q1);
+        *q1q0_out      = _mm_or_si128(qs1qs0, q1q0);
 
-        ps1ps0    = _mm_andnot_si128(flat, *p1p0_out);
-        p1p0      = _mm_and_si128(flat, flat_p1p0);
-        *p1p0_out = _mm_or_si128(ps1ps0, p1p0);
+        __m128i ps1ps0 = _mm_andnot_si128(flat, *p1p0_out);
+        p1p0           = _mm_and_si128(flat, flat_p1p0);
+        *p1p0_out      = _mm_or_si128(ps1ps0, p1p0);
     }
 }
 
@@ -1178,7 +1171,7 @@ void svt_aom_lpf_horizontal_14_quad_sse2(unsigned char* s, int p, const unsigned
     const __m128i blimit_v = _mm_load_si128((const __m128i*)_blimit0);
     const __m128i limit_v  = _mm_load_si128((const __m128i*)_limit0);
     const __m128i thresh_v = _mm_load_si128((const __m128i*)_thresh0);
-    __m128i       mask, hev, flat, flat2;
+    __m128i       mask, flat, flat2;
     __m128i       p6, p5;
     __m128i       p4, p3, p2, p1, p0, q0, q1, q2, q3, q4;
     __m128i       q6, q5;
@@ -1272,9 +1265,9 @@ void svt_aom_lpf_horizontal_14_quad_sse2(unsigned char* s, int p, const unsigned
         oq0 = _mm_xor_si128(q0, t80);
         oq1 = _mm_xor_si128(q1, t80);
 
-        hev  = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
-        hev  = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
-        filt = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
+        __m128i hev = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
+        hev         = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
+        filt        = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
 
         work_a  = _mm_subs_epi8(oq0, op0);
         filt    = _mm_adds_epi8(filt, work_a);
@@ -1477,10 +1470,10 @@ void svt_aom_lpf_horizontal_8_quad_sse2(unsigned char* s, int p, const unsigned 
     const __m128i blimit_v = _mm_load_si128((const __m128i*)_blimit0);
     const __m128i limit_v  = _mm_load_si128((const __m128i*)_limit0);
     const __m128i thresh_v = _mm_load_si128((const __m128i*)_thresh0);
-    __m128i       mask, hev, flat;
+    __m128i       mask, flat;
     __m128i       p3, p2, p1, p0, q0, q1, q2, q3;
 
-    __m128i op2, op1, op0, oq0, oq1, oq2;
+    __m128i op1, op0, oq0, oq1;
 
     __m128i max_abs_p1p0q1q0;
 
@@ -1555,9 +1548,9 @@ void svt_aom_lpf_horizontal_8_quad_sse2(unsigned char* s, int p, const unsigned 
         oq0 = _mm_xor_si128(q0, t80);
         oq1 = _mm_xor_si128(q1, t80);
 
-        hev  = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
-        hev  = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
-        filt = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
+        __m128i hev = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
+        hev         = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
+        filt        = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
 
         work_a  = _mm_subs_epi8(oq0, op0);
         filt    = _mm_adds_epi8(filt, work_a);
@@ -1622,7 +1615,7 @@ void svt_aom_lpf_horizontal_8_quad_sse2(unsigned char* s, int p, const unsigned 
             f8_hi = _mm_add_epi16(_mm_add_epi16(p3_hi, f8_hi), _mm_add_epi16(p2_hi, p1_hi));
             f8_hi = _mm_add_epi16(_mm_add_epi16(p0_hi, q0_hi), f8_hi);
 
-            op2 = filter8_mask(&flat, &p2, &f8_lo, &f8_hi);
+            __m128i op2 = filter8_mask(&flat, &p2, &f8_lo, &f8_hi);
             _mm_storeu_si128((__m128i*)(s - 3 * p), op2);
 
             f8_lo = filter_add2_sub2(&f8_lo, &q1_lo, &p1_lo, &p2_lo, &p3_lo);
@@ -1645,9 +1638,9 @@ void svt_aom_lpf_horizontal_8_quad_sse2(unsigned char* s, int p, const unsigned 
             oq1   = filter8_mask(&flat, &oq1, &f8_lo, &f8_hi);
             _mm_storeu_si128((__m128i*)(s + 1 * p), oq1);
 
-            f8_lo = filter_add2_sub2(&f8_lo, &q3_lo, &q2_lo, &q1_lo, &p1_lo);
-            f8_hi = filter_add2_sub2(&f8_hi, &q3_hi, &q2_hi, &q1_hi, &p1_hi);
-            oq2   = filter8_mask(&flat, &q2, &f8_lo, &f8_hi);
+            f8_lo       = filter_add2_sub2(&f8_lo, &q3_lo, &q2_lo, &q1_lo, &p1_lo);
+            f8_hi       = filter_add2_sub2(&f8_hi, &q3_hi, &q2_hi, &q1_hi, &p1_hi);
+            __m128i oq2 = filter8_mask(&flat, &q2, &f8_lo, &f8_hi);
             _mm_storeu_si128((__m128i*)(s + 2 * p), oq2);
         } else {
             _mm_storeu_si128((__m128i*)(s - 2 * p), op1);
@@ -1665,7 +1658,7 @@ void svt_aom_lpf_horizontal_6_quad_sse2(unsigned char* s, int p, const unsigned 
     const __m128i blimit_v = _mm_load_si128((const __m128i*)_blimit0);
     const __m128i limit_v  = _mm_load_si128((const __m128i*)_limit0);
     const __m128i thresh_v = _mm_load_si128((const __m128i*)_thresh0);
-    __m128i       mask, hev, flat;
+    __m128i       mask, flat;
     __m128i       p2, p1, p0, q0, q1, q2;
 
     __m128i op1, op0, oq0, oq1;
@@ -1737,9 +1730,9 @@ void svt_aom_lpf_horizontal_6_quad_sse2(unsigned char* s, int p, const unsigned 
         oq0 = _mm_xor_si128(q0, t80);
         oq1 = _mm_xor_si128(q1, t80);
 
-        hev  = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
-        hev  = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
-        filt = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
+        __m128i hev = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
+        hev         = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
+        filt        = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
 
         work_a  = _mm_subs_epi8(oq0, op0);
         filt    = _mm_adds_epi8(filt, work_a);
@@ -1832,10 +1825,8 @@ void svt_aom_lpf_horizontal_4_quad_sse2(unsigned char* s, int p, const unsigned 
     const __m128i blimit_v = _mm_load_si128((const __m128i*)_blimit0);
     const __m128i limit_v  = _mm_load_si128((const __m128i*)_limit0);
     const __m128i thresh_v = _mm_load_si128((const __m128i*)_thresh0);
-    __m128i       mask, hev;
+    __m128i       mask;
     __m128i       p1, p0, q0, q1;
-
-    __m128i op1, op0, oq0, oq1;
 
     __m128i max_abs_p1p0q1q0;
 
@@ -1885,14 +1876,14 @@ void svt_aom_lpf_horizontal_4_quad_sse2(unsigned char* s, int p, const unsigned 
         __m128i work_a;
         __m128i filter1, filter2;
 
-        op1 = _mm_xor_si128(p1, t80);
-        op0 = _mm_xor_si128(p0, t80);
-        oq0 = _mm_xor_si128(q0, t80);
-        oq1 = _mm_xor_si128(q1, t80);
+        __m128i op1 = _mm_xor_si128(p1, t80);
+        __m128i op0 = _mm_xor_si128(p0, t80);
+        __m128i oq0 = _mm_xor_si128(q0, t80);
+        __m128i oq1 = _mm_xor_si128(q1, t80);
 
-        hev  = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
-        hev  = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
-        filt = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
+        __m128i hev = _mm_subs_epu8(max_abs_p1p0q1q0, thresh_v);
+        hev         = _mm_xor_si128(_mm_cmpeq_epi8(hev, zero), ff);
+        filt        = _mm_and_si128(_mm_subs_epi8(op1, oq1), hev);
 
         work_a  = _mm_subs_epi8(oq0, op0);
         filt    = _mm_adds_epi8(filt, work_a);

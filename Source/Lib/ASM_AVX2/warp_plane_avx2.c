@@ -705,8 +705,8 @@ static INLINE void store_vertical_filter_output_avx2(const __m256i* res_lo, cons
         res_lo_1 = _mm256_srai_epi32(_mm256_add_epi32(res_lo_1, *res_add_const), reduce_bits_vert);
 
         const __m256i temp_lo_16 = _mm256_packus_epi32(res_lo_1, res_lo_1);
-        __m256i       res_lo_16;
         if (conv_params->do_average) {
+            __m256i        res_lo_16;
             __m128i* const dst8_0 = (__m128i*)&pred[(i + k + 4) * p_stride + j];
             __m128i* const dst8_1 = (__m128i*)&pred[(i + (k + 1) + 4) * p_stride + j];
             const __m128i  p_16_0 = _mm_loadl_epi64(p_0);
@@ -738,8 +738,8 @@ static INLINE void store_vertical_filter_output_avx2(const __m256i* res_lo, cons
             __m128i* const p4_1      = (__m128i*)&conv_params->dst[(i + (k + 1) + 4) * conv_params->dst_stride + j + 4];
             res_hi_1                 = _mm256_srai_epi32(_mm256_add_epi32(res_hi_1, *res_add_const), reduce_bits_vert);
             const __m256i temp_hi_16 = _mm256_packus_epi32(res_hi_1, res_hi_1);
-            __m256i       res_hi_16;
             if (conv_params->do_average) {
+                __m256i        res_hi_16;
                 __m128i* const dst8_4_0 = (__m128i*)&pred[(i + k + 4) * p_stride + j + 4];
                 __m128i* const dst8_4_1 = (__m128i*)&pred[(i + (k + 1) + 4) * p_stride + j + 4];
                 const __m128i  p4_16_0  = _mm_loadl_epi64(p4_0);

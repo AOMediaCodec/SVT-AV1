@@ -5255,11 +5255,9 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                 }
 
                 if (inter_mode == NEWMV || inter_mode == NEW_NEWMV) {
-                    Mv ref_mv;
-
                     for (uint8_t ref = 0; ref < 1 + is_compound; ++ref) {
-                        NmvContext* nmvc = &frame_context->nmvc;
-                        ref_mv           = blk_ptr->predmv[ref];
+                        NmvContext* nmvc   = &frame_context->nmvc;
+                        Mv          ref_mv = blk_ptr->predmv[ref];
 
                         Mv mv = mbmi->block_mi.mv[ref];
 

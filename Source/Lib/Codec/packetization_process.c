@@ -450,9 +450,8 @@ void release_references_eos(SequenceControlSet* scs) {
     svt_release_mutex(enc_ctx->pd_dpb_mutex);
 
     svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
-    ReferenceQueueEntry* ref_entry = NULL;
     for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
-        ref_entry = enc_ctx->ref_pic_list[i];
+        ReferenceQueueEntry* ref_entry = enc_ctx->ref_pic_list[i];
         if (ref_entry->is_valid && ref_entry->reference_object_ptr) {
             // Remove the entry & release the reference if there are no remaining references
             // Release the nominal live_count value

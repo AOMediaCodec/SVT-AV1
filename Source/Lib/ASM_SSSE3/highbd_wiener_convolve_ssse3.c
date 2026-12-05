@@ -30,7 +30,6 @@ void svt_av1_highbd_wiener_convolve_add_src_ssse3(const uint8_t* const src8, con
     uint16_t* const       dst = CONVERT_TO_SHORTPTR(dst8);
 
     DECLARE_ALIGNED(16, uint16_t, temp[(MAX_SB_SIZE + SUBPEL_TAPS - 1) * MAX_SB_SIZE]);
-    int                   intermediate_height = h + SUBPEL_TAPS - 1;
     int                   i, j;
     const int             center_tap = ((SUBPEL_TAPS - 1) / 2);
     const uint16_t* const src_ptr    = src - center_tap * src_stride - center_tap;
@@ -41,7 +40,8 @@ void svt_av1_highbd_wiener_convolve_add_src_ssse3(const uint8_t* const src8, con
 
     /* Horizontal filter */
     {
-        const __m128i coeffs_x = _mm_add_epi16(_mm_loadu_si128((__m128i*)filter_x), offset);
+        int           intermediate_height = h + SUBPEL_TAPS - 1;
+        const __m128i coeffs_x            = _mm_add_epi16(_mm_loadu_si128((__m128i*)filter_x), offset);
 
         // coeffs 0 1 0 1 2 3 2 3
         const __m128i tmp_0 = _mm_unpacklo_epi32(coeffs_x, coeffs_x);

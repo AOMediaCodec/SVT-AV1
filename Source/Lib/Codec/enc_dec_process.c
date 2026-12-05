@@ -617,11 +617,10 @@ static void svt_aom_ssim_parms_8x8_c(const uint8_t* s, int sp, const uint8_t* r,
 static void svt_aom_highbd_ssim_parms_8x8_c(const uint8_t* s, int sp, const uint8_t* sinc, int spinc, const uint16_t* r,
                                             int rp, uint32_t* sum_s, uint32_t* sum_r, uint32_t* sum_sq_s,
                                             uint32_t* sum_sq_r, uint32_t* sum_sxr) {
-    int      i, j;
-    uint32_t ss;
+    int i, j;
     for (i = 0; i < 8; i++, s += sp, sinc += spinc, r += rp) {
         for (j = 0; j < 8; j++) {
-            ss = (uint32_t)(s[j] << 2) + ((sinc[j] >> 6) & 0x3);
+            uint32_t ss = (uint32_t)(s[j] << 2) + ((sinc[j] >> 6) & 0x3);
             *sum_s += ss;
             *sum_r += r[j];
             *sum_sq_s += ss * ss;

@@ -196,7 +196,7 @@ static INLINE void xx_store2_mi128(const uint8_t* output_ptr, const ptrdiff_t st
 static void svt_aom_filter_block1d4_h4_avx2(const uint8_t* src_ptr, ptrdiff_t src_pixels_per_line, uint8_t* output_ptr,
                                             ptrdiff_t output_pitch, uint32_t output_height, const int16_t* filter) {
     __m128i      filters_reg;
-    __m256i      add_filter_reg32, filt1_reg, first_filters, src_reg32b1, src_reg_filt32b1_1;
+    __m256i      add_filter_reg32, filt1_reg, first_filters, src_reg_filt32b1_1;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -217,7 +217,7 @@ static void svt_aom_filter_block1d4_h4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
         src_reg_filt32b1_1 = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
@@ -273,8 +273,7 @@ static void svt_aom_filter_block1d4_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     __m128i      filters_reg;
     __m256i      add_filter_reg32, filt1_reg, filt2_reg;
     __m256i      first_filters, second_filters;
-    __m256i      src_reg_filt32b1_1, src_reg_Filt32b2;
-    __m256i      src_reg32b1;
+    __m256i      src_reg_filt32b1_1;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -300,7 +299,7 @@ static void svt_aom_filter_block1d4_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
         src_reg_filt32b1_1 = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
@@ -309,7 +308,7 @@ static void svt_aom_filter_block1d4_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
         src_reg_filt32b1_1 = _mm256_maddubs_epi16(src_reg_filt32b1_1, first_filters);
 
         // filter the source buffer
-        src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
+        __m256i src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
 
         // multiply 4 adjacent elements with the filter and add the result
         src_reg_Filt32b2 = _mm256_maddubs_epi16(src_reg_Filt32b2, second_filters);
@@ -372,8 +371,8 @@ static void svt_aom_filter_block1d8_h4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     __m128i      filters_reg;
     __m256i      add_filter_reg32, filt2_reg, filt3_reg;
     __m256i      second_filters, third_filters;
-    __m256i      src_reg_filt32b1_1, src_reg_Filt32b2, src_reg_Filt32b3;
-    __m256i      src_reg32b1, filters_reg32;
+    __m256i      src_reg_filt32b1_1;
+    __m256i      filters_reg32;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -401,11 +400,11 @@ static void svt_aom_filter_block1d8_h4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
-        src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
-        src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
+        __m256i src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
+        __m256i src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_Filt32b3 = _mm256_maddubs_epi16(src_reg_Filt32b3, second_filters);
@@ -462,8 +461,7 @@ static void svt_aom_filter_block1d8_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     __m128i      filters_reg;
     __m256i      add_filter_reg32, filt1_reg, filt2_reg, filt3_reg, filt4_reg;
     __m256i      first_filters, second_filters, third_filters, forth_filters;
-    __m256i      src_reg_filt32b1_1, src_reg_Filt32b2, src_reg_Filt32b3;
-    __m256i      src_reg32b1;
+    __m256i      src_reg_filt32b1_1;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -499,11 +497,11 @@ static void svt_aom_filter_block1d8_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
-        src_reg_filt32b1_1 = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
-        src_reg_Filt32b2   = _mm256_shuffle_epi8(src_reg32b1, filt4_reg);
+        src_reg_filt32b1_1       = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
+        __m256i src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt4_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_filt32b1_1 = _mm256_maddubs_epi16(src_reg_filt32b1_1, first_filters);
@@ -513,8 +511,8 @@ static void svt_aom_filter_block1d8_h8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
         src_reg_filt32b1_1 = _mm256_adds_epi16(src_reg_filt32b1_1, src_reg_Filt32b2);
 
         // filter the source buffer
-        src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
-        src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
+        __m256i src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
+        src_reg_Filt32b2         = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_Filt32b3 = _mm256_maddubs_epi16(src_reg_Filt32b3, second_filters);
@@ -586,8 +584,8 @@ static void svt_aom_filter_block1d16_h4_avx2(const uint8_t* src_ptr, ptrdiff_t s
     __m128i      filters_reg;
     __m256i      add_filter_reg32, filt2_reg, filt3_reg;
     __m256i      second_filters, third_filters;
-    __m256i      src_reg_filt32b1_1, src_reg_Filt32b2_1, src_reg_Filt32b2, src_reg_Filt32b3;
-    __m256i      src_reg32b1, src_reg_32b2, filters_reg32;
+    __m256i      src_reg_filt32b1_1;
+    __m256i      filters_reg32;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -615,11 +613,11 @@ static void svt_aom_filter_block1d16_h4_avx2(const uint8_t* src_ptr, ptrdiff_t s
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
-        src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
-        src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
+        __m256i src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
+        __m256i src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_Filt32b3 = _mm256_maddubs_epi16(src_reg_Filt32b3, second_filters);
@@ -629,7 +627,7 @@ static void svt_aom_filter_block1d16_h4_avx2(const uint8_t* src_ptr, ptrdiff_t s
 
         // reading 2 strides of the next 16 bytes
         // (part of it was being read by earlier read)
-        src_reg_32b2 = xx_loadu2_mi128(src_ptr + src_pixels_per_line + 8, src_ptr + 8);
+        __m256i src_reg_32b2 = xx_loadu2_mi128(src_ptr + src_pixels_per_line + 8, src_ptr + 8);
 
         // filter the source buffer
         src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg_32b2, filt2_reg);
@@ -640,7 +638,7 @@ static void svt_aom_filter_block1d16_h4_avx2(const uint8_t* src_ptr, ptrdiff_t s
         src_reg_Filt32b2 = _mm256_maddubs_epi16(src_reg_Filt32b2, third_filters);
 
         // add and saturate the results together
-        src_reg_Filt32b2_1 = _mm256_adds_epi16(src_reg_Filt32b3, src_reg_Filt32b2);
+        __m256i src_reg_Filt32b2_1 = _mm256_adds_epi16(src_reg_Filt32b3, src_reg_Filt32b2);
 
         // shift by 6 bit each 16 bit
         src_reg_filt32b1_1 = _mm256_adds_epi16(src_reg_filt32b1_1, add_filter_reg32);
@@ -698,8 +696,8 @@ static void svt_aom_filter_block1d16_h8_avx2(const uint8_t* src_ptr, ptrdiff_t s
     __m128i      filters_reg;
     __m256i      add_filter_reg32, filt1_reg, filt2_reg, filt3_reg, filt4_reg;
     __m256i      first_filters, second_filters, third_filters, forth_filters;
-    __m256i      src_reg_filt32b1_1, src_reg_Filt32b2_1, src_reg_Filt32b2, src_reg_Filt32b3;
-    __m256i      src_reg32b1, src_reg_32b2, filters_reg32;
+    __m256i      src_reg_filt32b1_1;
+    __m256i      filters_reg32;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
     src_ptr -= 3;
@@ -735,11 +733,11 @@ static void svt_aom_filter_block1d16_h8_avx2(const uint8_t* src_ptr, ptrdiff_t s
     dst_stride = output_pitch << 1;
     for (i = output_height; i > 1; i -= 2) {
         // load the 2 strides of source
-        src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
+        __m256i src_reg32b1 = xx_loadu2_mi128(src_ptr + src_pixels_per_line, src_ptr);
 
         // filter the source buffer
-        src_reg_filt32b1_1 = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
-        src_reg_Filt32b2   = _mm256_shuffle_epi8(src_reg32b1, filt4_reg);
+        src_reg_filt32b1_1       = _mm256_shuffle_epi8(src_reg32b1, filt1_reg);
+        __m256i src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt4_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_filt32b1_1 = _mm256_maddubs_epi16(src_reg_filt32b1_1, first_filters);
@@ -749,8 +747,8 @@ static void svt_aom_filter_block1d16_h8_avx2(const uint8_t* src_ptr, ptrdiff_t s
         src_reg_filt32b1_1 = _mm256_adds_epi16(src_reg_filt32b1_1, src_reg_Filt32b2);
 
         // filter the source buffer
-        src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
-        src_reg_Filt32b2 = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
+        __m256i src_reg_Filt32b3 = _mm256_shuffle_epi8(src_reg32b1, filt2_reg);
+        src_reg_Filt32b2         = _mm256_shuffle_epi8(src_reg32b1, filt3_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_Filt32b3 = _mm256_maddubs_epi16(src_reg_Filt32b3, second_filters);
@@ -761,11 +759,11 @@ static void svt_aom_filter_block1d16_h8_avx2(const uint8_t* src_ptr, ptrdiff_t s
 
         // reading 2 strides of the next 16 bytes
         // (part of it was being read by earlier read)
-        src_reg_32b2 = xx_loadu2_mi128(src_ptr + src_pixels_per_line + 8, src_ptr + 8);
+        __m256i src_reg_32b2 = xx_loadu2_mi128(src_ptr + src_pixels_per_line + 8, src_ptr + 8);
 
         // filter the source buffer
-        src_reg_Filt32b2_1 = _mm256_shuffle_epi8(src_reg_32b2, filt1_reg);
-        src_reg_Filt32b2   = _mm256_shuffle_epi8(src_reg_32b2, filt4_reg);
+        __m256i src_reg_Filt32b2_1 = _mm256_shuffle_epi8(src_reg_32b2, filt1_reg);
+        src_reg_Filt32b2           = _mm256_shuffle_epi8(src_reg_32b2, filt4_reg);
 
         // multiply 2 adjacent elements with the filter and add the result
         src_reg_Filt32b2_1 = _mm256_maddubs_epi16(src_reg_Filt32b2_1, first_filters);
@@ -879,10 +877,9 @@ static void svt_aom_filter_block1d8_v4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
                                             ptrdiff_t out_pitch, uint32_t output_height, const int16_t* filter) {
     __m128i      filters_reg;
     __m256i      filters_reg32, add_filter_reg32;
-    __m256i      src_reg23, src_reg_4x, src_reg_34, src_reg_5x, src_reg_45, src_reg_6x, src_reg_56;
-    __m256i      src_reg_23_34_lo, src_reg_45_56_lo;
-    __m256i      res_reg23_34_lo, res_reg45_56_lo;
-    __m256i      res_reg_lo, res_reg;
+    __m256i      src_reg23, src_reg_4x, src_reg_34;
+    __m256i      src_reg_23_34_lo;
+    __m256i      res_reg;
     __m256i      second_filters, third_filters;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
@@ -918,21 +915,21 @@ static void svt_aom_filter_block1d8_v4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     for (i = output_height; i > 1; i -= 2) {
         // load the last 2 loads of 16 bytes and have every two
         // consecutive loads in the same 256 bit register
-        src_reg_5x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 5)));
-        src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
+        __m256i src_reg_5x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 5)));
+        __m256i src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
 
-        src_reg_6x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 6)));
-        src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
+        __m256i src_reg_6x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 6)));
+        __m256i src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
 
         // merge every two consecutive registers
-        src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
+        __m256i src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
 
         // multiply 2 adjacent elements with the filter and add the result
-        res_reg23_34_lo = _mm256_maddubs_epi16(src_reg_23_34_lo, second_filters);
-        res_reg45_56_lo = _mm256_maddubs_epi16(src_reg_45_56_lo, third_filters);
+        __m256i res_reg23_34_lo = _mm256_maddubs_epi16(src_reg_23_34_lo, second_filters);
+        __m256i res_reg45_56_lo = _mm256_maddubs_epi16(src_reg_45_56_lo, third_filters);
 
         // add and saturate the results together
-        res_reg_lo = _mm256_adds_epi16(res_reg23_34_lo, res_reg45_56_lo);
+        __m256i res_reg_lo = _mm256_adds_epi16(res_reg23_34_lo, res_reg45_56_lo);
 
         // shift by 6 bit each 16 bit
         res_reg_lo = _mm256_adds_epi16(res_reg_lo, add_filter_reg32);
@@ -960,8 +957,8 @@ static void svt_aom_filter_block1d8_v8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     __m128i      filters_reg;
     __m256i      add_filter_reg32;
     __m256i      src_reg32b1, src_reg_32b2, src_reg_32b3, src_reg_32b4, src_reg_32b5;
-    __m256i      src_reg_32b6, src_reg_32b7, src_reg_32b8, src_reg_32b9, src_reg_32b10;
-    __m256i      src_reg_32b11, src_reg_32b12, filters_reg32;
+    __m256i      src_reg_32b6, src_reg_32b7, src_reg_32b10;
+    __m256i      src_reg_32b11, filters_reg32;
     __m256i      first_filters, second_filters, third_filters, forth_filters;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
@@ -1010,10 +1007,10 @@ static void svt_aom_filter_block1d8_v8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     for (i = output_height; i > 1; i -= 2) {
         // load the last 2 loads of 16 bytes and have every two
         // consecutive loads in the same 256 bit register
-        src_reg_32b8 = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 7)));
-        src_reg_32b7 = _mm256_inserti128_si256(src_reg_32b7, _mm256_castsi256_si128(src_reg_32b8), 1);
-        src_reg_32b9 = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 8)));
-        src_reg_32b8 = _mm256_inserti128_si256(src_reg_32b8, _mm256_castsi256_si128(src_reg_32b9), 1);
+        __m256i src_reg_32b8 = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 7)));
+        src_reg_32b7         = _mm256_inserti128_si256(src_reg_32b7, _mm256_castsi256_si128(src_reg_32b8), 1);
+        __m256i src_reg_32b9 = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 8)));
+        src_reg_32b8         = _mm256_inserti128_si256(src_reg_32b8, _mm256_castsi256_si128(src_reg_32b9), 1);
 
         // merge every two consecutive registers
         // save
@@ -1027,8 +1024,8 @@ static void svt_aom_filter_block1d8_v8_avx2(const uint8_t* src_ptr, ptrdiff_t sr
         src_reg_32b10 = _mm256_adds_epi16(src_reg_32b10, src_reg_32b6);
 
         // multiply 2 adjacent elements with the filter and add the result
-        src_reg_32b8  = _mm256_maddubs_epi16(src_reg_32b11, second_filters);
-        src_reg_32b12 = _mm256_maddubs_epi16(src_reg_32b2, third_filters);
+        src_reg_32b8          = _mm256_maddubs_epi16(src_reg_32b11, second_filters);
+        __m256i src_reg_32b12 = _mm256_maddubs_epi16(src_reg_32b2, third_filters);
 
         // add and saturate the results together
         src_reg_32b10 = _mm256_adds_epi16(src_reg_32b10, _mm256_adds_epi16(src_reg_32b8, src_reg_32b12));
@@ -1096,10 +1093,9 @@ static void svt_aom_filter_block1d16_v4_avx2(const uint8_t* src_ptr, ptrdiff_t s
                                              ptrdiff_t out_pitch, uint32_t output_height, const int16_t* filter) {
     __m128i      filters_reg;
     __m256i      filters_reg32, add_filter_reg32;
-    __m256i      src_reg23, src_reg_4x, src_reg_34, src_reg_5x, src_reg_45, src_reg_6x, src_reg_56;
-    __m256i      src_reg_23_34_lo, src_reg_23_34_hi, src_reg_45_56_lo, src_reg_45_56_hi;
-    __m256i      res_reg23_34_lo, res_reg23_34_hi, res_reg45_56_lo, res_reg45_56_hi;
-    __m256i      res_reg_lo, res_reg_hi, res_reg;
+    __m256i      src_reg23, src_reg_4x, src_reg_34;
+    __m256i      src_reg_23_34_lo, src_reg_23_34_hi;
+    __m256i      res_reg;
     __m256i      second_filters, third_filters;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
@@ -1136,29 +1132,29 @@ static void svt_aom_filter_block1d16_v4_avx2(const uint8_t* src_ptr, ptrdiff_t s
     for (i = output_height; i > 1; i -= 2) {
         // load the last 2 loads of 16 bytes and have every two
         // consecutive loads in the same 256 bit register
-        src_reg_5x = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 5)));
-        src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
+        __m256i src_reg_5x = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 5)));
+        __m256i src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
 
-        src_reg_6x = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 6)));
-        src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
+        __m256i src_reg_6x = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 6)));
+        __m256i src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
 
         // merge every two consecutive registers
-        src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
-        src_reg_45_56_hi = _mm256_unpackhi_epi8(src_reg_45, src_reg_56);
+        __m256i src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
+        __m256i src_reg_45_56_hi = _mm256_unpackhi_epi8(src_reg_45, src_reg_56);
 
         // multiply 2 adjacent elements with the filter and add the result
-        res_reg23_34_lo = _mm256_maddubs_epi16(src_reg_23_34_lo, second_filters);
-        res_reg45_56_lo = _mm256_maddubs_epi16(src_reg_45_56_lo, third_filters);
+        __m256i res_reg23_34_lo = _mm256_maddubs_epi16(src_reg_23_34_lo, second_filters);
+        __m256i res_reg45_56_lo = _mm256_maddubs_epi16(src_reg_45_56_lo, third_filters);
 
         // add and saturate the results together
-        res_reg_lo = _mm256_adds_epi16(res_reg23_34_lo, res_reg45_56_lo);
+        __m256i res_reg_lo = _mm256_adds_epi16(res_reg23_34_lo, res_reg45_56_lo);
 
         // multiply 2 adjacent elements with the filter and add the result
-        res_reg23_34_hi = _mm256_maddubs_epi16(src_reg_23_34_hi, second_filters);
-        res_reg45_56_hi = _mm256_maddubs_epi16(src_reg_45_56_hi, third_filters);
+        __m256i res_reg23_34_hi = _mm256_maddubs_epi16(src_reg_23_34_hi, second_filters);
+        __m256i res_reg45_56_hi = _mm256_maddubs_epi16(src_reg_45_56_hi, third_filters);
 
         // add and saturate the results together
-        res_reg_hi = _mm256_adds_epi16(res_reg23_34_hi, res_reg45_56_hi);
+        __m256i res_reg_hi = _mm256_adds_epi16(res_reg23_34_hi, res_reg45_56_hi);
 
         // shift by 6 bit each 16 bit
         res_reg_lo = _mm256_adds_epi16(res_reg_lo, add_filter_reg32);
@@ -1189,8 +1185,8 @@ static void svt_aom_filter_block1d16_v8_avx2(const uint8_t* src_ptr, ptrdiff_t s
     __m128i      filters_reg;
     __m256i      add_filter_reg32;
     __m256i      src_reg32b1, src_reg_32b2, src_reg_32b3, src_reg_32b4, src_reg_32b5;
-    __m256i      src_reg_32b6, src_reg_32b7, src_reg_32b8, src_reg_32b9, src_reg_32b10;
-    __m256i      src_reg_32b11, src_reg_32b12, filters_reg32;
+    __m256i      src_reg_32b6, src_reg_32b7, src_reg_32b10;
+    __m256i      src_reg_32b11, filters_reg32;
     __m256i      first_filters, second_filters, third_filters, forth_filters;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
@@ -1244,10 +1240,10 @@ static void svt_aom_filter_block1d16_v8_avx2(const uint8_t* src_ptr, ptrdiff_t s
     for (i = output_height; i > 1; i -= 2) {
         // load the last 2 loads of 16 bytes and have every two
         // consecutive loads in the same 256 bit register
-        src_reg_32b8 = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 7)));
-        src_reg_32b7 = _mm256_inserti128_si256(src_reg_32b7, _mm256_castsi256_si128(src_reg_32b8), 1);
-        src_reg_32b9 = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 8)));
-        src_reg_32b8 = _mm256_inserti128_si256(src_reg_32b8, _mm256_castsi256_si128(src_reg_32b9), 1);
+        __m256i src_reg_32b8 = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 7)));
+        src_reg_32b7         = _mm256_inserti128_si256(src_reg_32b7, _mm256_castsi256_si128(src_reg_32b8), 1);
+        __m256i src_reg_32b9 = _mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(src_ptr + src_pitch * 8)));
+        src_reg_32b8         = _mm256_inserti128_si256(src_reg_32b8, _mm256_castsi256_si128(src_reg_32b9), 1);
 
         // merge every two consecutive registers
         // save
@@ -1262,8 +1258,8 @@ static void svt_aom_filter_block1d16_v8_avx2(const uint8_t* src_ptr, ptrdiff_t s
         src_reg_32b10 = _mm256_adds_epi16(src_reg_32b10, src_reg_32b6);
 
         // multiply 2 adjacent elements with the filter and add the result
-        src_reg_32b8  = _mm256_maddubs_epi16(src_reg_32b11, second_filters);
-        src_reg_32b12 = _mm256_maddubs_epi16(src_reg_32b2, third_filters);
+        src_reg_32b8          = _mm256_maddubs_epi16(src_reg_32b11, second_filters);
+        __m256i src_reg_32b12 = _mm256_maddubs_epi16(src_reg_32b2, third_filters);
 
         // add and saturate the results together
         src_reg_32b10 = _mm256_adds_epi16(src_reg_32b10, _mm256_adds_epi16(src_reg_32b8, src_reg_32b12));
@@ -1360,10 +1356,9 @@ static void svt_aom_filter_block1d4_v4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
                                             ptrdiff_t out_pitch, uint32_t output_height, const int16_t* filter) {
     __m128i      filters_reg;
     __m256i      filters_reg32, add_filter_reg32;
-    __m256i      src_reg23, src_reg_4x, src_reg_34, src_reg_5x, src_reg_45, src_reg_6x, src_reg_56;
-    __m256i      src_reg_23_34_lo, src_reg_45_56_lo;
-    __m256i      src_reg_2345_3456_lo;
-    __m256i      res_reg_lo, res_reg;
+    __m256i      src_reg23, src_reg_4x, src_reg_34;
+    __m256i      src_reg_23_34_lo;
+    __m256i      res_reg;
     __m256i      first_filters;
     unsigned int i;
     ptrdiff_t    src_stride, dst_stride;
@@ -1394,19 +1389,19 @@ static void svt_aom_filter_block1d4_v4_avx2(const uint8_t* src_ptr, ptrdiff_t sr
     for (i = output_height; i > 1; i -= 2) {
         // load the last 2 loads of 16 bytes and have every two
         // consecutive loads in the same 256 bit register
-        src_reg_5x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 5)));
-        src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
+        __m256i src_reg_5x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 5)));
+        __m256i src_reg_45 = _mm256_inserti128_si256(src_reg_4x, _mm256_castsi256_si128(src_reg_5x), 1);
 
-        src_reg_6x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 6)));
-        src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
+        __m256i src_reg_6x = _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i*)(src_ptr + src_pitch * 6)));
+        __m256i src_reg_56 = _mm256_inserti128_si256(src_reg_5x, _mm256_castsi256_si128(src_reg_6x), 1);
 
         // merge every two consecutive registers
-        src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
+        __m256i src_reg_45_56_lo = _mm256_unpacklo_epi8(src_reg_45, src_reg_56);
 
-        src_reg_2345_3456_lo = _mm256_unpacklo_epi16(src_reg_23_34_lo, src_reg_45_56_lo);
+        __m256i src_reg_2345_3456_lo = _mm256_unpacklo_epi16(src_reg_23_34_lo, src_reg_45_56_lo);
 
         // multiply 2 adjacent elements with the filter and add the result
-        res_reg_lo = _mm256_maddubs_epi16(src_reg_2345_3456_lo, first_filters);
+        __m256i res_reg_lo = _mm256_maddubs_epi16(src_reg_2345_3456_lo, first_filters);
 
         res_reg_lo = _mm256_hadds_epi16(res_reg_lo, _mm256_setzero_si256());
 

@@ -192,10 +192,7 @@ static void sad_loop_kernel_generalized_avx2(
     uint32_t       k;
     const uint8_t *p_ref, *p_src;
     __m128i        s0, s1, s2, s3, s4, s5;
-    __m256i        ss0, ss1, ss2, ss3, ss4, ss5, ss6, ss7;
-    __m256i        ss8, ss9, ss10, ss11;
     uint32_t       low_sum = 0xffffff;
-    uint32_t       tem_sum_1;
     int16_t        x_best = *x_search_center, y_best = *y_search_center;
     uint32_t       leftover = search_area_width & 7;
 
@@ -208,10 +205,19 @@ static void sad_loop_kernel_generalized_avx2(
 
     for (i = 0; i < search_area_height; i++) {
         for (j = 0; j < search_area_width; j += 8) {
-            p_src = src;
-            p_ref = ref + j;
-            ss3 = ss4 = ss5 = ss6 = _mm256_setzero_si256();
-            ss8 = ss9 = ss10 = ss11 = _mm256_setzero_si256();
+            __m256i ss0;
+            __m256i ss1;
+            __m256i ss2;
+            __m256i ss4;
+            __m256i ss5;
+            __m256i ss6;
+            __m256i ss9;
+            __m256i ss10;
+            __m256i ss11;
+            p_src       = src;
+            p_ref       = ref + j;
+            __m256i ss3 = ss4 = ss5 = ss6 = _mm256_setzero_si256();
+            __m256i ss8 = ss9 = ss10 = ss11 = _mm256_setzero_si256();
             for (k = 0; k + 2 <= block_height; k += 2) {
                 uint32_t       width_calc = block_width;
                 const uint8_t* temp_src   = p_src;
@@ -367,8 +373,8 @@ static void sad_loop_kernel_generalized_avx2(
             if (leftover && (j + 8) >= search_area_width) {
                 s3 = _mm_or_si128(s3, leftover_mask);
             }
-            s3        = _mm_minpos_epu16(s3);
-            tem_sum_1 = _mm_extract_epi16(s3, 0);
+            s3                 = _mm_minpos_epu16(s3);
+            uint32_t tem_sum_1 = _mm_extract_epi16(s3, 0);
             if (tem_sum_1 < low_sum) {
                 if (tem_sum_1 != 0xFFFF) { // no overflow
                     low_sum = tem_sum_1;
@@ -376,16 +382,16 @@ static void sad_loop_kernel_generalized_avx2(
                     y_best  = i;
                 } else {
                     __m256i ss12, ss13;
-                    ss0 = _mm256_unpacklo_epi16(ss3, _mm256_setzero_si256());
-                    ss3 = _mm256_unpackhi_epi16(ss3, _mm256_setzero_si256());
-                    ss1 = _mm256_unpacklo_epi16(ss4, _mm256_setzero_si256());
-                    ss4 = _mm256_unpackhi_epi16(ss4, _mm256_setzero_si256());
-                    ss2 = _mm256_unpacklo_epi16(ss5, _mm256_setzero_si256());
-                    ss5 = _mm256_unpackhi_epi16(ss5, _mm256_setzero_si256());
-                    ss7 = _mm256_unpacklo_epi16(ss6, _mm256_setzero_si256());
-                    ss6 = _mm256_unpackhi_epi16(ss6, _mm256_setzero_si256());
-                    ss0 = _mm256_add_epi32(_mm256_add_epi32(ss0, ss1), _mm256_add_epi32(ss2, ss7));
-                    ss3 = _mm256_add_epi32(_mm256_add_epi32(ss3, ss4), _mm256_add_epi32(ss5, ss6));
+                    ss0         = _mm256_unpacklo_epi16(ss3, _mm256_setzero_si256());
+                    ss3         = _mm256_unpackhi_epi16(ss3, _mm256_setzero_si256());
+                    ss1         = _mm256_unpacklo_epi16(ss4, _mm256_setzero_si256());
+                    ss4         = _mm256_unpackhi_epi16(ss4, _mm256_setzero_si256());
+                    ss2         = _mm256_unpacklo_epi16(ss5, _mm256_setzero_si256());
+                    ss5         = _mm256_unpackhi_epi16(ss5, _mm256_setzero_si256());
+                    __m256i ss7 = _mm256_unpacklo_epi16(ss6, _mm256_setzero_si256());
+                    ss6         = _mm256_unpackhi_epi16(ss6, _mm256_setzero_si256());
+                    ss0         = _mm256_add_epi32(_mm256_add_epi32(ss0, ss1), _mm256_add_epi32(ss2, ss7));
+                    ss3         = _mm256_add_epi32(_mm256_add_epi32(ss3, ss4), _mm256_add_epi32(ss5, ss6));
 
                     ss12 = _mm256_unpacklo_epi16(ss8, _mm256_setzero_si256());
                     ss13 = _mm256_unpackhi_epi16(ss8, _mm256_setzero_si256());
@@ -3399,57 +3405,52 @@ SIMD_INLINE void svt_aom_sad4xhx4d_calc_avx2(const uint8_t* src, int src_stride,
     __m256i mm256_sad1 = _mm256_setzero_si256();
     __m256i mm256_sad2 = _mm256_setzero_si256();
     __m256i mm256_sad3 = _mm256_setzero_si256();
-    __m256i mm256_src;
-    __m256i mm256_ref0;
-    __m256i mm256_ref1;
-    __m256i mm256_ref2;
-    __m256i mm256_ref3;
 
     for (y = 0; y < hsteps; y++) {
-        mm256_src = _mm256_setr_epi32(*(uint32_t*)src,
-                                      *(uint32_t*)(src + 1 * src_stride),
-                                      *(uint32_t*)(src + 2 * src_stride),
-                                      *(uint32_t*)(src + 3 * src_stride),
-                                      0,
-                                      0,
-                                      0,
-                                      0);
+        __m256i mm256_src = _mm256_setr_epi32(*(uint32_t*)src,
+                                              *(uint32_t*)(src + 1 * src_stride),
+                                              *(uint32_t*)(src + 2 * src_stride),
+                                              *(uint32_t*)(src + 3 * src_stride),
+                                              0,
+                                              0,
+                                              0,
+                                              0);
 
-        mm256_ref0 = _mm256_setr_epi32(*(uint32_t*)ref0,
-                                       *(uint32_t*)(ref0 + 1 * ref_stride),
-                                       *(uint32_t*)(ref0 + 2 * ref_stride),
-                                       *(uint32_t*)(ref0 + 3 * ref_stride),
-                                       0,
-                                       0,
-                                       0,
-                                       0);
+        __m256i mm256_ref0 = _mm256_setr_epi32(*(uint32_t*)ref0,
+                                               *(uint32_t*)(ref0 + 1 * ref_stride),
+                                               *(uint32_t*)(ref0 + 2 * ref_stride),
+                                               *(uint32_t*)(ref0 + 3 * ref_stride),
+                                               0,
+                                               0,
+                                               0,
+                                               0);
 
-        mm256_ref1 = _mm256_setr_epi32(*(uint32_t*)ref1,
-                                       *(uint32_t*)(ref1 + 1 * ref_stride),
-                                       *(uint32_t*)(ref1 + 2 * ref_stride),
-                                       *(uint32_t*)(ref1 + 3 * ref_stride),
-                                       0,
-                                       0,
-                                       0,
-                                       0);
+        __m256i mm256_ref1 = _mm256_setr_epi32(*(uint32_t*)ref1,
+                                               *(uint32_t*)(ref1 + 1 * ref_stride),
+                                               *(uint32_t*)(ref1 + 2 * ref_stride),
+                                               *(uint32_t*)(ref1 + 3 * ref_stride),
+                                               0,
+                                               0,
+                                               0,
+                                               0);
 
-        mm256_ref2 = _mm256_setr_epi32(*(uint32_t*)ref2,
-                                       *(uint32_t*)(ref2 + 1 * ref_stride),
-                                       *(uint32_t*)(ref2 + 2 * ref_stride),
-                                       *(uint32_t*)(ref2 + 3 * ref_stride),
-                                       0,
-                                       0,
-                                       0,
-                                       0);
+        __m256i mm256_ref2 = _mm256_setr_epi32(*(uint32_t*)ref2,
+                                               *(uint32_t*)(ref2 + 1 * ref_stride),
+                                               *(uint32_t*)(ref2 + 2 * ref_stride),
+                                               *(uint32_t*)(ref2 + 3 * ref_stride),
+                                               0,
+                                               0,
+                                               0,
+                                               0);
 
-        mm256_ref3 = _mm256_setr_epi32(*(uint32_t*)ref3,
-                                       *(uint32_t*)(ref3 + 1 * ref_stride),
-                                       *(uint32_t*)(ref3 + 2 * ref_stride),
-                                       *(uint32_t*)(ref3 + 3 * ref_stride),
-                                       0,
-                                       0,
-                                       0,
-                                       0);
+        __m256i mm256_ref3 = _mm256_setr_epi32(*(uint32_t*)ref3,
+                                               *(uint32_t*)(ref3 + 1 * ref_stride),
+                                               *(uint32_t*)(ref3 + 2 * ref_stride),
+                                               *(uint32_t*)(ref3 + 3 * ref_stride),
+                                               0,
+                                               0,
+                                               0,
+                                               0);
 
         mm256_sad0 = _mm256_add_epi16(mm256_sad0, _mm256_sad_epu8(mm256_src, mm256_ref0));
 
@@ -3680,9 +3681,7 @@ void svt_aom_sad16x64x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
 
 void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
                              uint32_t res[4]) {
-    __m256i        src_reg, ref0_reg, ref1_reg, ref2_reg, ref3_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
-    __m256i        sum_mlow, sum_mhigh;
     int            i;
     const uint8_t *ref0, *ref1, *ref2, *ref3;
 
@@ -3696,11 +3695,11 @@ void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
     sum_ref3 = _mm256_set1_epi16(0);
     for (i = 0; i < 8; i++) {
         // load src and all refs
-        src_reg  = _mm256_loadu_si256((const __m256i*)src);
-        ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
-        ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
-        ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
-        ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
+        __m256i src_reg  = _mm256_loadu_si256((const __m256i*)src);
+        __m256i ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
+        __m256i ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
+        __m256i ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
+        __m256i ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
         // sum of the absolute differences between every ref-i to src
         ref0_reg = _mm256_sad_epu8(ref0_reg, src_reg);
         ref1_reg = _mm256_sad_epu8(ref1_reg, src_reg);
@@ -3731,8 +3730,8 @@ void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
         sum_ref2 = _mm256_or_si256(sum_ref2, sum_ref3);
 
         // merge every 64 bit from each sum_ref-i
-        sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
-        sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
 
         // add the low 64 bit to the high 64 bit
         sum_mlow = _mm256_add_epi32(sum_mlow, sum_mhigh);
@@ -3747,9 +3746,7 @@ void svt_aom_sad32x8x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* 
 
 void svt_aom_sad32x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
                               uint32_t res[4]) {
-    __m256i        src_reg, ref0_reg, ref1_reg, ref2_reg, ref3_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
-    __m256i        sum_mlow, sum_mhigh;
     int            i;
     const uint8_t *ref0, *ref1, *ref2, *ref3;
 
@@ -3763,11 +3760,11 @@ void svt_aom_sad32x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
     sum_ref3 = _mm256_set1_epi16(0);
     for (i = 0; i < 16; i++) {
         // load src and all refs
-        src_reg  = _mm256_loadu_si256((const __m256i*)src);
-        ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
-        ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
-        ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
-        ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
+        __m256i src_reg  = _mm256_loadu_si256((const __m256i*)src);
+        __m256i ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
+        __m256i ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
+        __m256i ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
+        __m256i ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
         // sum of the absolute differences between every ref-i to src
         ref0_reg = _mm256_sad_epu8(ref0_reg, src_reg);
         ref1_reg = _mm256_sad_epu8(ref1_reg, src_reg);
@@ -3798,8 +3795,8 @@ void svt_aom_sad32x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
         sum_ref2 = _mm256_or_si256(sum_ref2, sum_ref3);
 
         // merge every 64 bit from each sum_ref-i
-        sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
-        sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
 
         // add the low 64 bit to the high 64 bit
         sum_mlow = _mm256_add_epi32(sum_mlow, sum_mhigh);
@@ -3814,9 +3811,7 @@ void svt_aom_sad32x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
 
 static INLINE void sad32x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
                                     uint32_t res[4]) {
-    __m256i        src_reg, ref0_reg, ref1_reg, ref2_reg, ref3_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
-    __m256i        sum_mlow, sum_mhigh;
     int            i;
     const uint8_t *ref0, *ref1, *ref2, *ref3;
 
@@ -3830,11 +3825,11 @@ static INLINE void sad32x32x4d_avx2(const uint8_t* src, int src_stride, const ui
     sum_ref3 = _mm256_set1_epi16(0);
     for (i = 0; i < 32; i++) {
         // load src and all refs
-        src_reg  = _mm256_loadu_si256((const __m256i*)src);
-        ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
-        ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
-        ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
-        ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
+        __m256i src_reg  = _mm256_loadu_si256((const __m256i*)src);
+        __m256i ref0_reg = _mm256_loadu_si256((const __m256i*)ref0);
+        __m256i ref1_reg = _mm256_loadu_si256((const __m256i*)ref1);
+        __m256i ref2_reg = _mm256_loadu_si256((const __m256i*)ref2);
+        __m256i ref3_reg = _mm256_loadu_si256((const __m256i*)ref3);
         // sum of the absolute differences between every ref-i to src
         ref0_reg = _mm256_sad_epu8(ref0_reg, src_reg);
         ref1_reg = _mm256_sad_epu8(ref1_reg, src_reg);
@@ -3865,8 +3860,8 @@ static INLINE void sad32x32x4d_avx2(const uint8_t* src, int src_stride, const ui
         sum_ref2 = _mm256_or_si256(sum_ref2, sum_ref3);
 
         // merge every 64 bit from each sum_ref-i
-        sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
-        sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
 
         // add the low 64 bit to the high 64 bit
         sum_mlow = _mm256_add_epi32(sum_mlow, sum_mhigh);
@@ -3886,11 +3881,7 @@ void svt_aom_sad32x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
 
 void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
                               uint32_t res[4]) {
-    __m256i        src_reg, srcnext_reg, ref0_reg, ref0next_reg;
-    __m256i        ref1_reg, ref1next_reg, ref2_reg, ref2next_reg;
-    __m256i        ref3_reg, ref3next_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
-    __m256i        sum_mlow, sum_mhigh;
     int            i;
     const uint8_t *ref0, *ref1, *ref2, *ref3;
 
@@ -3904,16 +3895,16 @@ void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
     sum_ref3 = _mm256_set1_epi16(0);
     for (i = 0; i < 16; i++) {
         // load 64 bytes from src and all refs
-        src_reg      = _mm256_loadu_si256((const __m256i*)src);
-        srcnext_reg  = _mm256_loadu_si256((const __m256i*)(src + 32));
-        ref0_reg     = _mm256_loadu_si256((const __m256i*)ref0);
-        ref0next_reg = _mm256_loadu_si256((const __m256i*)(ref0 + 32));
-        ref1_reg     = _mm256_loadu_si256((const __m256i*)ref1);
-        ref1next_reg = _mm256_loadu_si256((const __m256i*)(ref1 + 32));
-        ref2_reg     = _mm256_loadu_si256((const __m256i*)ref2);
-        ref2next_reg = _mm256_loadu_si256((const __m256i*)(ref2 + 32));
-        ref3_reg     = _mm256_loadu_si256((const __m256i*)ref3);
-        ref3next_reg = _mm256_loadu_si256((const __m256i*)(ref3 + 32));
+        __m256i src_reg      = _mm256_loadu_si256((const __m256i*)src);
+        __m256i srcnext_reg  = _mm256_loadu_si256((const __m256i*)(src + 32));
+        __m256i ref0_reg     = _mm256_loadu_si256((const __m256i*)ref0);
+        __m256i ref0next_reg = _mm256_loadu_si256((const __m256i*)(ref0 + 32));
+        __m256i ref1_reg     = _mm256_loadu_si256((const __m256i*)ref1);
+        __m256i ref1next_reg = _mm256_loadu_si256((const __m256i*)(ref1 + 32));
+        __m256i ref2_reg     = _mm256_loadu_si256((const __m256i*)ref2);
+        __m256i ref2next_reg = _mm256_loadu_si256((const __m256i*)(ref2 + 32));
+        __m256i ref3_reg     = _mm256_loadu_si256((const __m256i*)ref3);
+        __m256i ref3next_reg = _mm256_loadu_si256((const __m256i*)(ref3 + 32));
         // sum of the absolute differences between every ref-i to src
         ref0_reg     = _mm256_sad_epu8(ref0_reg, src_reg);
         ref1_reg     = _mm256_sad_epu8(ref1_reg, src_reg);
@@ -3953,8 +3944,8 @@ void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
         sum_ref2 = _mm256_or_si256(sum_ref2, sum_ref3);
 
         // merge every 64 bit from each sum_ref-i
-        sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
-        sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
 
         // add the low 64 bit to the high 64 bit
         sum_mlow = _mm256_add_epi32(sum_mlow, sum_mhigh);
@@ -3969,11 +3960,7 @@ void svt_aom_sad64x16x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
 
 SIMD_INLINE void sad64x64x4d_avx2(const uint8_t* src, int src_stride, const uint8_t* const ref[4], int ref_stride,
                                   uint32_t res[4]) {
-    __m256i        src_reg, srcnext_reg, ref0_reg, ref0next_reg;
-    __m256i        ref1_reg, ref1next_reg, ref2_reg, ref2next_reg;
-    __m256i        ref3_reg, ref3next_reg;
     __m256i        sum_ref0, sum_ref1, sum_ref2, sum_ref3;
-    __m256i        sum_mlow, sum_mhigh;
     int            i;
     const uint8_t *ref0, *ref1, *ref2, *ref3;
 
@@ -3987,16 +3974,16 @@ SIMD_INLINE void sad64x64x4d_avx2(const uint8_t* src, int src_stride, const uint
     sum_ref3 = _mm256_set1_epi16(0);
     for (i = 0; i < 64; i++) {
         // load 64 bytes from src and all refs
-        src_reg      = _mm256_loadu_si256((const __m256i*)src);
-        srcnext_reg  = _mm256_loadu_si256((const __m256i*)(src + 32));
-        ref0_reg     = _mm256_loadu_si256((const __m256i*)ref0);
-        ref0next_reg = _mm256_loadu_si256((const __m256i*)(ref0 + 32));
-        ref1_reg     = _mm256_loadu_si256((const __m256i*)ref1);
-        ref1next_reg = _mm256_loadu_si256((const __m256i*)(ref1 + 32));
-        ref2_reg     = _mm256_loadu_si256((const __m256i*)ref2);
-        ref2next_reg = _mm256_loadu_si256((const __m256i*)(ref2 + 32));
-        ref3_reg     = _mm256_loadu_si256((const __m256i*)ref3);
-        ref3next_reg = _mm256_loadu_si256((const __m256i*)(ref3 + 32));
+        __m256i src_reg      = _mm256_loadu_si256((const __m256i*)src);
+        __m256i srcnext_reg  = _mm256_loadu_si256((const __m256i*)(src + 32));
+        __m256i ref0_reg     = _mm256_loadu_si256((const __m256i*)ref0);
+        __m256i ref0next_reg = _mm256_loadu_si256((const __m256i*)(ref0 + 32));
+        __m256i ref1_reg     = _mm256_loadu_si256((const __m256i*)ref1);
+        __m256i ref1next_reg = _mm256_loadu_si256((const __m256i*)(ref1 + 32));
+        __m256i ref2_reg     = _mm256_loadu_si256((const __m256i*)ref2);
+        __m256i ref2next_reg = _mm256_loadu_si256((const __m256i*)(ref2 + 32));
+        __m256i ref3_reg     = _mm256_loadu_si256((const __m256i*)ref3);
+        __m256i ref3next_reg = _mm256_loadu_si256((const __m256i*)(ref3 + 32));
         // sum of the absolute differences between every ref-i to src
         ref0_reg     = _mm256_sad_epu8(ref0_reg, src_reg);
         ref1_reg     = _mm256_sad_epu8(ref1_reg, src_reg);
@@ -4036,8 +4023,8 @@ SIMD_INLINE void sad64x64x4d_avx2(const uint8_t* src, int src_stride, const uint
         sum_ref2 = _mm256_or_si256(sum_ref2, sum_ref3);
 
         // merge every 64 bit from each sum_ref-i
-        sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
-        sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mlow  = _mm256_unpacklo_epi64(sum_ref0, sum_ref2);
+        __m256i sum_mhigh = _mm256_unpackhi_epi64(sum_ref0, sum_ref2);
 
         // add the low 64 bit to the high 64 bit
         sum_mlow = _mm256_add_epi32(sum_mlow, sum_mhigh);
@@ -4103,17 +4090,16 @@ void svt_aom_sad64x32x4d_avx2(const uint8_t* src, int src_stride, const uint8_t*
 }
 
 static INLINE unsigned int sad32x32(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride) {
-    __m256i s1, s2, r1, r2;
     __m256i sum = _mm256_setzero_si256();
     __m128i sum_i128;
     int     i;
 
     for (i = 0; i < 16; ++i) {
-        r1  = _mm256_loadu_si256((__m256i const*)ref_ptr);
-        r2  = _mm256_loadu_si256((__m256i const*)(ref_ptr + ref_stride));
-        s1  = _mm256_sad_epu8(r1, _mm256_loadu_si256((__m256i const*)src_ptr));
-        s2  = _mm256_sad_epu8(r2, _mm256_loadu_si256((__m256i const*)(src_ptr + src_stride)));
-        sum = _mm256_add_epi32(sum, _mm256_add_epi32(s1, s2));
+        __m256i r1 = _mm256_loadu_si256((__m256i const*)ref_ptr);
+        __m256i r2 = _mm256_loadu_si256((__m256i const*)(ref_ptr + ref_stride));
+        __m256i s1 = _mm256_sad_epu8(r1, _mm256_loadu_si256((__m256i const*)src_ptr));
+        __m256i s2 = _mm256_sad_epu8(r2, _mm256_loadu_si256((__m256i const*)(src_ptr + src_stride)));
+        sum        = _mm256_add_epi32(sum, _mm256_add_epi32(s1, s2));
         ref_ptr += ref_stride << 1;
         src_ptr += src_stride << 1;
     }

@@ -46,16 +46,14 @@ TEST_P(BlockErrorTest, OperationCheck) {
     DECLARE_ALIGNED(16, TranLow, dqcoeff[4096]);
     int err_count_total = 0;
     int first_failure = -1;
-    intptr_t block_size;
     int64_t ssz;
-    int64_t ret;
     int64_t ref_ssz;
-    int64_t ref_ret;
     int bit_depth = 8;
     const int msb = bit_depth + 8 - 1;
     for (int i = 0; i < kNumIterations; ++i) {
         int err_count = 0;
-        block_size = 16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
+        intptr_t block_size =
+            16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
         for (int j = 0; j < block_size; j++) {
             // coeff and dqcoeff will always have at least the same sign, and
             // this can be used for optimization, so generate test input
@@ -70,8 +68,9 @@ TEST_P(BlockErrorTest, OperationCheck) {
                 dqcoeff[j] = -rnd(1 << msb);
             }
         }
-        ref_ret = svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
-        ret = test_func_(coeff, dqcoeff, block_size, &ssz);
+        int64_t ref_ret =
+            svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
+        int64_t ret = test_func_(coeff, dqcoeff, block_size, &ssz);
 
         err_count += (ref_ret != ret) || (ref_ssz != ssz);
         if (err_count && !err_count_total) {
@@ -91,7 +90,6 @@ TEST_P(BlockErrorTest, ExtremeValues) {
     int err_count_total = 0;
     int first_failure = -1;
     int bit_depth = 8;
-    intptr_t block_size;
     int64_t ssz;
     int64_t ref_ssz;
     const int msb = bit_depth + 8 - 1;
@@ -104,7 +102,8 @@ TEST_P(BlockErrorTest, ExtremeValues) {
         if (k == 8 && (i % 9) == 0) {
             max_val >>= 1;
         }
-        block_size = 16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
+        intptr_t block_size =
+            16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
         for (int j = 0; j < block_size; j++) {
             if (k < 4) {
                 // Test at positive maximum values
@@ -144,18 +143,17 @@ TEST_P(BlockErrorTest, DISABLED_Speed) {
     ACMRandom rnd(ACMRandom::DeterministicSeed());
     DECLARE_ALIGNED(16, TranLow, coeff[4096]);
     DECLARE_ALIGNED(16, TranLow, dqcoeff[4096]);
-    intptr_t block_size;
     int64_t ssz;
     int num_iters = 100000;
     int64_t ref_ssz;
     int bit_depth = 8;
     const int msb = bit_depth + 8 - 1;
-    double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
     uint64_t finish_time_seconds, finish_time_useconds;
 
     for (int i = 0; i < 9; ++i) {
-        block_size = 16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
+        intptr_t block_size =
+            16 << (i % 9);  // All block sizes from 4x4, 8x4 ..64x64
         for (int k = 0; k < 9; k++) {
             for (int j = 0; j < block_size; j++) {
                 if (k < 5) {
@@ -186,7 +184,7 @@ TEST_P(BlockErrorTest, DISABLED_Speed) {
                 svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
             }
             svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-            time_c =
+            double time_c =
                 svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         finish_time_seconds,
@@ -197,7 +195,7 @@ TEST_P(BlockErrorTest, DISABLED_Speed) {
                 test_func_(coeff, dqcoeff, block_size, &ssz);
             }
             svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-            time_o =
+            double time_o =
                 svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         finish_time_seconds,

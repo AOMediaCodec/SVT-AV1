@@ -272,13 +272,12 @@ static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize
 }
 
 static INLINE int is_any_masked_compound_used(BlockSize bsize) {
-    CompoundType comp_type;
-    int          i;
+    int i;
     if (!is_comp_ref_allowed(bsize)) {
         return 0;
     }
     for (i = 0; i < COMPOUND_TYPES; i++) {
-        comp_type = (CompoundType)i;
+        CompoundType comp_type = (CompoundType)i;
         if (svt_aom_is_masked_compound_type(comp_type) && is_interinter_compound_used(comp_type, bsize)) {
             return 1;
         }
