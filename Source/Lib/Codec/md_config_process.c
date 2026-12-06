@@ -631,7 +631,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
 }
 #endif
 static void derive_intra_coeff_level(PictureControlSet* pcs) {
-    uint64_t cmplx = pcs->ppcs->pic_avg_variance / MAX(1, pcs->scs->static_config.qp);
+    uint64_t cmplx = pcs->ppcs->pic_avg_variance / MAX(1, pcs->ppcs->effective_qp.qp);
 
     uint64_t coeff_vlow_level_th = COEFF_LVL_INTRA_TH_0;
     uint64_t coeff_low_level_th  = COEFF_LVL_INTRA_TH_1;
@@ -662,7 +662,7 @@ static void derive_intra_coeff_level(PictureControlSet* pcs) {
 }
 
 static void derive_inter_coeff_level(PictureControlSet* pcs) {
-    uint64_t cmplx               = pcs->ppcs->norm_me_dist / MAX(1, pcs->scs->static_config.qp);
+    uint64_t cmplx               = pcs->ppcs->norm_me_dist / MAX(1, pcs->ppcs->effective_qp.qp);
     uint64_t coeff_vlow_level_th = COEFF_LVL_INTER_TH_0;
     uint64_t coeff_low_level_th  = COEFF_LVL_INTER_TH_1;
     uint64_t coeff_high_level_th = COEFF_LVL_INTER_TH_2;
@@ -975,7 +975,7 @@ EbErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.intra_bc_mesh_qp_scaling,
                                                     &q_weight,
                                                     &q_weight_denom,
-                                                    pcs->scs->static_config.qp);
+                                                    pcs->ppcs->effective_qp.qp);
 
             MeshPattern* mesh_patterns = intraBC_ctrls->mesh_patterns;
 

@@ -204,6 +204,19 @@ typedef struct SvtAv1SFramePositions {
     int8_t*   sframe_qp_offsets;
 } SvtAv1SFramePositions;
 
+/**
+ * @brief Per-frame CRF/CQP quality zone definition.
+ *
+ * Overrides the base QP and quarter-step/extended CRF qindex offset for all frames
+ * in the inclusive range [start_frame, end_frame].
+ */
+typedef struct SvtAv1QualityZone {
+    uint64_t start_frame; // First frame index of the zone (inclusive)
+    uint64_t end_frame; // Last frame index of the zone (inclusive)
+    uint8_t  qp; // Target base QP [0-63]
+    uint8_t  extended_crf_qindex_offset; // Quarter-step/extended CRF qindex offset [0-3] (up to 28 at qp 63)
+} SvtAv1QualityZone;
+
 // Will contain the EbEncApi which will live in the EncHandle class
 // Only modifiable during config-time.
 /* EbSvtAv1EncConfiguration.fast_decode_user_opts bits (used only when built with ENABLE_FAST_DECODE_3) */
@@ -1115,6 +1128,15 @@ typedef struct EbSvtAv1EncConfiguration {
      */
     bool sb_rate_control;
 
+    /**
+     * @brief Per-frame CRF/CQP quality zones.
+     *
+     * Array of quality zone entries.
+     * Default is NULL (no zones).
+     */
+    SvtAv1QualityZone* quality_zones;
+    uint16_t           num_zones;
+
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */
     uint8_t padding[128
@@ -1129,6 +1151,9 @@ typedef struct EbSvtAv1EncConfiguration {
         - sizeof(uint8_t) // fast_decode_user_opts
         - sizeof(uint8_t) // roi_map_block_size
         - sizeof(bool) // sb_rate_control
+        - 1 // alignment
+        - sizeof(SvtAv1QualityZone*) // quality_zones
+        - sizeof(uint16_t) // num_zones
     ];
     // clang-format on
 } EbSvtAv1EncConfiguration;
