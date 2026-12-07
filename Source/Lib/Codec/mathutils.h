@@ -110,12 +110,10 @@ static inline int least_squares_solve(double* mat, double* y, double* x, int n) 
 // Matrix multiply
 static inline void multiply_mat(const double* m1, const double* m2, double* res, const int32_t m1_rows,
                                 const int32_t inner_dim, const int32_t m2_cols) {
-    double sum;
-
     int32_t row, col, inner;
     for (row = 0; row < m1_rows; ++row) {
         for (col = 0; col < m2_cols; ++col) {
-            sum = 0;
+            double sum = 0;
             for (inner = 0; inner < inner_dim; ++inner) {
                 sum += m1[row * inner_dim + inner] * m2[inner * m2_cols + col];
             }

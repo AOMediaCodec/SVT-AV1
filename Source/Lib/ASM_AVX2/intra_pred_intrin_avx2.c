@@ -949,7 +949,7 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_8xn_internal_avx2(int32_t N
     //   above[x+1] - above[x]
     // final pixels will be caluculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_1, a1_1, a16;
+    __m256i a16;
     __m256i a_mbase_x, max_base_x256;
 
     a16           = _mm256_set1_epi32(16);
@@ -976,9 +976,9 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_8xn_internal_avx2(int32_t N
             a0 = _mm256_permutevar8x32_epi32(a0, _mm256_set_epi32(7, 5, 3, 1, 6, 4, 2, 0));
             a1 = _mm256_castsi128_si256(_mm256_extracti128_si256(a0, 1));
 
-            a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8)));
-            a0_1 = _mm256_permutevar8x32_epi32(a0_1, _mm256_set_epi32(7, 5, 3, 1, 6, 4, 2, 0));
-            a1_1 = _mm256_castsi128_si256(_mm256_extracti128_si256(a0_1, 1));
+            __m256i a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8)));
+            a0_1         = _mm256_permutevar8x32_epi32(a0_1, _mm256_set_epi32(7, 5, 3, 1, 6, 4, 2, 0));
+            __m256i a1_1 = _mm256_castsi128_si256(_mm256_extracti128_si256(a0_1, 1));
 
             a0          = _mm256_inserti128_si256(a0, _mm256_castsi256_si128(a0_1), 1);
             a1          = _mm256_inserti128_si256(a1, _mm256_castsi256_si128(a1_1), 1);
@@ -1035,7 +1035,7 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_16xn_internal_avx2(int32_t 
     //   above[x+1] - above[x]
     // final pixels will be caluculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_1, a1_1, a16;
+    __m256i a16;
     __m256i a_mbase_x, max_base_x256;
 
     a16           = _mm256_set1_epi32(16);
@@ -1069,8 +1069,8 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_16xn_internal_avx2(int32_t 
 
         int32_t mdif = max_base_x - base;
         if (mdif > 8) {
-            a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8)));
-            a1_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 9)));
+            __m256i a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8)));
+            __m256i a1_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 9)));
 
             diff = _mm256_sub_epi32(a1_1, a0_1); // a[x+1] - a[x]
             a32  = _mm256_slli_epi32(a0_1, 5); // a[x] * 32
@@ -1132,7 +1132,7 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_32xn_internal_avx2(int32_t 
     //   above[x+1] - above[x]
     // final pixels will be caluculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_1, a1_1, a16;
+    __m256i a16;
     __m256i a_mbase_x, max_base_x256;
 
     a16           = _mm256_set1_epi32(16);
@@ -1171,8 +1171,8 @@ static AOM_FORCE_INLINE void highbd_dr_prediction_z1_32xn_internal_avx2(int32_t 
                 res[0] = _mm256_srli_epi32(res[0], 5);
                 res[0] = _mm256_packus_epi32(res[0], _mm256_castsi128_si256(_mm256_extracti128_si256(res[0], 1)));
                 if (mdif > 8) {
-                    a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8 + j)));
-                    a1_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 9 + j)));
+                    __m256i a0_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 8 + j)));
+                    __m256i a1_1 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(above + base + 9 + j)));
 
                     diff = _mm256_sub_epi32(a1_1, a0_1); // a[x+1] - a[x]
                     a32  = _mm256_slli_epi32(a0_1, 5); // a[x] * 32
@@ -1243,7 +1243,7 @@ static void highbd_dr_prediction_z1_64xn_avx2(int32_t N, uint16_t* dst, ptrdiff_
     //   above[x+1] - above[x]
     // final pixels will be caluculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_1, a1_1, a16;
+    __m256i a16;
     __m256i a_mbase_x, max_base_x256;
 
     a16           = _mm256_set1_epi32(16);
@@ -1268,7 +1268,6 @@ static void highbd_dr_prediction_z1_64xn_avx2(int32_t N, uint16_t* dst, ptrdiff_
 
         __m256i shift = _mm256_srli_epi32(_mm256_and_si256(_mm256_set1_epi32(x), _mm256_set1_epi32(0x3f)), 1);
 
-        __m128i a0_1_128, a1_1_128;
         for (int32_t j = 0; j < 64; j += 16) {
             int32_t mdif = max_base_x - (base + j);
             if (mdif <= 0) {
@@ -1288,10 +1287,10 @@ static void highbd_dr_prediction_z1_64xn_avx2(int32_t N, uint16_t* dst, ptrdiff_
                 res[0] = _mm256_srli_epi32(res[0], 5);
                 res[0] = _mm256_packus_epi32(res[0], _mm256_castsi128_si256(_mm256_extracti128_si256(res[0], 1)));
                 if (mdif > 8) {
-                    a0_1_128 = _mm_loadu_si128((__m128i*)(above + base + 8 + j));
-                    a1_1_128 = _mm_loadu_si128((__m128i*)(above + base + 9 + j));
-                    a0_1     = _mm256_cvtepu16_epi32(a0_1_128);
-                    a1_1     = _mm256_cvtepu16_epi32(a1_1_128);
+                    __m128i a0_1_128 = _mm_loadu_si128((__m128i*)(above + base + 8 + j));
+                    __m128i a1_1_128 = _mm_loadu_si128((__m128i*)(above + base + 9 + j));
+                    __m256i a0_1     = _mm256_cvtepu16_epi32(a0_1_128);
+                    __m256i a1_1     = _mm256_cvtepu16_epi32(a1_1_128);
 
                     diff = _mm256_sub_epi32(a1_1, a0_1); // a[x+1] - a[x]
                     a32  = _mm256_slli_epi32(a0_1, 5); // a[x] * 32
@@ -1389,7 +1388,7 @@ static void dr_prediction_z2_nx4_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride,
     for (int r = 0; r < N; r++) {
         __m128i a0_x;
         __m128i a1_x;
-        __m128i b, res, shift, r6, ydx;
+        __m128i b, res, shift, r6;
         __m128i resx, resy, resxy;
         int     y          = r + 1;
         int     base_x     = (-y * dx) >> frac_bits_x;
@@ -1413,7 +1412,7 @@ static void dr_prediction_z2_nx4_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride,
         } else {
             __m128i a1_x128;
             __m128i a0_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift));
-            ydx             = _mm_set1_epi16(y * dx);
+            __m128i ydx     = _mm_set1_epi16(y * dx);
             r6              = _mm_slli_epi16(c1234, 6);
 
             if (upsample_above) {
@@ -1633,15 +1632,18 @@ static void dr_prediction_z2_hxw_avx2(int32_t H, int32_t W, uint8_t* dst, ptrdif
     c1234         = _mm256_add_epi16(c0123, c1);
 
     for (int r = 0; r < H; r++) {
-        __m256i b, res, j256, r6, ydx;
+        __m256i ydx;
         __m128i resx, resy;
         int     y = r + 1;
         ydx       = _mm256_set1_epi16(y * dx);
 
         int base_x = (-y * dx) >> frac_bits_x;
         for (int j = 0; j < W; j += 16) {
-            j256           = _mm256_set1_epi16(j);
-            int base_shift = 0;
+            __m256i b;
+            __m256i res;
+            __m256i r6;
+            __m256i j256       = _mm256_set1_epi16(j);
+            int     base_shift = 0;
             if ((base_x + j) < (min_base_x - 1)) {
                 base_shift = (min_base_x - (base_x + j) - 1);
             }
@@ -2894,7 +2896,7 @@ static void highbd_dr_prediction_z2_nx8_32bit_avx2(int32_t N, uint16_t* dst, ptr
     //   above[x+1] - above[x]
     // final pixels will be calculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_y, a1_y, a32, a16, c3f, min_base_y256;
+    __m256i a32, a16, c3f, min_base_y256;
     __m256i diff;
 
     a16           = _mm256_set1_epi32(16);
@@ -2990,22 +2992,22 @@ static void highbd_dr_prediction_z2_nx8_32bit_avx2(int32_t N, uint16_t* dst, ptr
             base_y_c256 = _mm256_andnot_si256(mask256, base_y_c256);
             _mm256_storeu_si256((__m256i*)base_y_c, base_y_c256);
 
-            a0_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0]],
-                                                        left[base_y_c[1]],
-                                                        left[base_y_c[2]],
-                                                        left[base_y_c[3]],
-                                                        left[base_y_c[4]],
-                                                        left[base_y_c[5]],
-                                                        left[base_y_c[6]],
-                                                        left[base_y_c[7]]));
-            a1_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0] + 1],
-                                                        left[base_y_c[1] + 1],
-                                                        left[base_y_c[2] + 1],
-                                                        left[base_y_c[3] + 1],
-                                                        left[base_y_c[4] + 1],
-                                                        left[base_y_c[5] + 1],
-                                                        left[base_y_c[6] + 1],
-                                                        left[base_y_c[7] + 1]));
+            __m256i a0_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0]],
+                                                                left[base_y_c[1]],
+                                                                left[base_y_c[2]],
+                                                                left[base_y_c[3]],
+                                                                left[base_y_c[4]],
+                                                                left[base_y_c[5]],
+                                                                left[base_y_c[6]],
+                                                                left[base_y_c[7]]));
+            __m256i a1_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0] + 1],
+                                                                left[base_y_c[1] + 1],
+                                                                left[base_y_c[2] + 1],
+                                                                left[base_y_c[3] + 1],
+                                                                left[base_y_c[4] + 1],
+                                                                left[base_y_c[5] + 1],
+                                                                left[base_y_c[6] + 1],
+                                                                left[base_y_c[7] + 1]));
 
             if (upsample_left) {
                 shift = _mm256_srli_epi32(_mm256_and_si256(_mm256_slli_epi32((y_c256), upsample_left), c3f), 1);
@@ -3063,7 +3065,6 @@ static void highbd_dr_prediction_z2_hxw_avx2(int32_t H, int32_t W, uint16_t* dst
 
     for (int r = 0; r < H; r++) {
         __m256i ydx;
-        __m128i a0_1_x128, a1_1_x128;
         int     y = r + 1;
         ydx       = _mm256_set1_epi16(y * dx);
 
@@ -3103,10 +3104,10 @@ static void highbd_dr_prediction_z2_hxw_avx2(int32_t H, int32_t W, uint16_t* dst
                 base_shift1 = base_shift - 8;
             }
             if (base_shift1 < 8) {
-                a0_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift1 + 8));
-                a1_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift1 + 9));
-                a0_1_x128 = _mm_shuffle_epi8(a0_1_x128, *(__m128i*)highbd_load_maskx[base_shift1]);
-                a1_1_x128 = _mm_shuffle_epi8(a1_1_x128, *(__m128i*)highbd_load_maskx[base_shift1]);
+                __m128i a0_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift1 + 8));
+                __m128i a1_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift1 + 9));
+                a0_1_x128         = _mm_shuffle_epi8(a0_1_x128, *(__m128i*)highbd_load_maskx[base_shift1]);
+                a1_1_x128         = _mm_shuffle_epi8(a1_1_x128, *(__m128i*)highbd_load_maskx[base_shift1]);
 
                 a0_x = _mm256_inserti128_si256(a0_x, a0_1_x128, 1);
                 a1_x = _mm256_inserti128_si256(a1_x, a1_1_x128, 1);
@@ -3207,9 +3208,8 @@ static void highbd_dr_prediction_z2_hxw_32bit_avx2(int32_t H, int32_t W, uint16_
     //   above[x+1] - above[x]
     // final pixels will be calculated as:
     //   (above[x] * 32 + 16 + (above[x+1] - above[x]) * shift) >> 5
-    __m256i a0_y, a1_y, a32, a0_1_x, a1_1_x, a16, c1;
+    __m256i a32, a16, c1;
     __m256i diff, min_base_y256, c3f, dy256, c1234, c0123, c8;
-    __m128i a0_1_x128, a1_1_x128;
     DECLARE_ALIGNED(32, int, base_y_c[16]);
 
     a16           = _mm256_set1_epi32(16);
@@ -3222,14 +3222,14 @@ static void highbd_dr_prediction_z2_hxw_32bit_avx2(int32_t H, int32_t W, uint16_
     c1234         = _mm256_add_epi32(c0123, c1);
     for (int32_t r = 0; r < H; r++) {
         __m256i resx[2], resy[2];
-        __m256i resxy, j256, r6;
         for (int32_t j = 0; j < W; j += 16) {
+            __m256i r6;
             __m256i b;
             __m256i res;
             __m256i shift;
-            j256        = _mm256_set1_epi32(j);
-            int     y   = r + 1;
-            __m256i ydx = _mm256_set1_epi32(y * dx);
+            __m256i j256 = _mm256_set1_epi32(j);
+            int     y    = r + 1;
+            __m256i ydx  = _mm256_set1_epi32(y * dx);
 
             int base_x     = ((j << 6) - y * dx) >> frac_bits_x;
             int base_shift = 0;
@@ -3276,13 +3276,13 @@ static void highbd_dr_prediction_z2_hxw_32bit_avx2(int32_t H, int32_t W, uint16_
             if (base_shift8 > 7) {
                 resx[1] = _mm256_setzero_si256();
             } else {
-                a0_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift8 + 8));
-                a1_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift8 + 9));
-                a0_1_x128 = _mm_shuffle_epi8(a0_1_x128, *(__m128i*)highbd_load_maskx[base_shift8]);
-                a1_1_x128 = _mm_shuffle_epi8(a1_1_x128, *(__m128i*)highbd_load_maskx[base_shift8]);
+                __m128i a0_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift8 + 8));
+                __m128i a1_1_x128 = _mm_loadu_si128((__m128i*)(above + base_x + base_shift8 + 9));
+                a0_1_x128         = _mm_shuffle_epi8(a0_1_x128, *(__m128i*)highbd_load_maskx[base_shift8]);
+                a1_1_x128         = _mm_shuffle_epi8(a1_1_x128, *(__m128i*)highbd_load_maskx[base_shift8]);
 
-                a0_1_x = _mm256_cvtepu16_epi32(a0_1_x128);
-                a1_1_x = _mm256_cvtepu16_epi32(a1_1_x128);
+                __m256i a0_1_x = _mm256_cvtepu16_epi32(a0_1_x128);
+                __m256i a1_1_x = _mm256_cvtepu16_epi32(a1_1_x128);
 
                 r6    = _mm256_slli_epi32(_mm256_add_epi32(c0123, _mm256_add_epi32(j256, c8)), 6);
                 shift = _mm256_srli_epi32(_mm256_and_si256(_mm256_sub_epi32(r6, ydx), c3f), 1);
@@ -3317,22 +3317,22 @@ static void highbd_dr_prediction_z2_hxw_32bit_avx2(int32_t H, int32_t W, uint16_
                 base_y_c256 = _mm256_andnot_si256(mask256, base_y_c256);
                 _mm256_storeu_si256((__m256i*)(base_y_c + 8), base_y_c256);
 
-                a0_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0]],
-                                                            left[base_y_c[1]],
-                                                            left[base_y_c[2]],
-                                                            left[base_y_c[3]],
-                                                            left[base_y_c[4]],
-                                                            left[base_y_c[5]],
-                                                            left[base_y_c[6]],
-                                                            left[base_y_c[7]]));
-                a1_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0] + 1],
-                                                            left[base_y_c[1] + 1],
-                                                            left[base_y_c[2] + 1],
-                                                            left[base_y_c[3] + 1],
-                                                            left[base_y_c[4] + 1],
-                                                            left[base_y_c[5] + 1],
-                                                            left[base_y_c[6] + 1],
-                                                            left[base_y_c[7] + 1]));
+                __m256i a0_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0]],
+                                                                    left[base_y_c[1]],
+                                                                    left[base_y_c[2]],
+                                                                    left[base_y_c[3]],
+                                                                    left[base_y_c[4]],
+                                                                    left[base_y_c[5]],
+                                                                    left[base_y_c[6]],
+                                                                    left[base_y_c[7]]));
+                __m256i a1_y = _mm256_cvtepu16_epi32(_mm_setr_epi16(left[base_y_c[0] + 1],
+                                                                    left[base_y_c[1] + 1],
+                                                                    left[base_y_c[2] + 1],
+                                                                    left[base_y_c[3] + 1],
+                                                                    left[base_y_c[4] + 1],
+                                                                    left[base_y_c[5] + 1],
+                                                                    left[base_y_c[6] + 1],
+                                                                    left[base_y_c[7] + 1]));
 
                 shift = _mm256_srli_epi32(_mm256_and_si256(y_c256, c3f), 1);
 
@@ -3377,7 +3377,7 @@ static void highbd_dr_prediction_z2_hxw_32bit_avx2(int32_t H, int32_t W, uint16_
                 resy[0] = _mm256_inserti128_si256(resy[0], _mm256_castsi256_si128(resy[1]),
                                                   1); // 16 16bit values
             }
-            resxy = _mm256_blendv_epi8(resx[0], resy[0], *(__m256i*)highbd_base_mask[base_min_diff]);
+            __m256i resxy = _mm256_blendv_epi8(resx[0], resy[0], *(__m256i*)highbd_base_mask[base_min_diff]);
             _mm256_storeu_si256((__m256i*)(dst + j), resxy);
         } // for j
         dst += stride;

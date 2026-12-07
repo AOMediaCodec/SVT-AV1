@@ -1694,7 +1694,6 @@ void svt_aom_hadamard_32x32_avx2(const int16_t* src_diff, ptrdiff_t src_stride, 
     DECLARE_ALIGNED(32, int16_t, temp_coeff[32 * 32]);
     int16_t*      t_coeff = temp_coeff;
     int           idx;
-    __m256i       coeff0_hi, coeff1_hi, coeff2_hi, coeff3_hi, b0_hi, b1_hi, b2_hi, b3_hi;
     const __m256i zero = _mm256_setzero_si256();
     for (idx = 0; idx < 4; ++idx) {
         // src_diff: 9 bit, dynamic range [-255, 255]
@@ -1703,6 +1702,10 @@ void svt_aom_hadamard_32x32_avx2(const int16_t* src_diff, ptrdiff_t src_stride, 
     }
 
     for (idx = 0; idx < 256; idx += 16) {
+        __m256i       coeff0_hi;
+        __m256i       coeff1_hi;
+        __m256i       coeff2_hi;
+        __m256i       coeff3_hi;
         __m256i       coeff0_lo;
         __m256i       coeff1_lo;
         __m256i       coeff2_lo;
@@ -1719,16 +1722,16 @@ void svt_aom_hadamard_32x32_avx2(const int16_t* src_diff, ptrdiff_t src_stride, 
         sign_extend_16bit_to_32bit_avx2(coeff3, zero, &coeff3_lo, &coeff3_hi);
 
         __m256i b0_lo = _mm256_add_epi32(coeff0_lo, coeff1_lo);
-        b0_hi         = _mm256_add_epi32(coeff0_hi, coeff1_hi);
+        __m256i b0_hi = _mm256_add_epi32(coeff0_hi, coeff1_hi);
 
         __m256i b1_lo = _mm256_sub_epi32(coeff0_lo, coeff1_lo);
-        b1_hi         = _mm256_sub_epi32(coeff0_hi, coeff1_hi);
+        __m256i b1_hi = _mm256_sub_epi32(coeff0_hi, coeff1_hi);
 
         __m256i b2_lo = _mm256_add_epi32(coeff2_lo, coeff3_lo);
-        b2_hi         = _mm256_add_epi32(coeff2_hi, coeff3_hi);
+        __m256i b2_hi = _mm256_add_epi32(coeff2_hi, coeff3_hi);
 
         __m256i b3_lo = _mm256_sub_epi32(coeff2_lo, coeff3_lo);
-        b3_hi         = _mm256_sub_epi32(coeff2_hi, coeff3_hi);
+        __m256i b3_hi = _mm256_sub_epi32(coeff2_hi, coeff3_hi);
 
         b0_lo = _mm256_srai_epi32(b0_lo, 2);
         b1_lo = _mm256_srai_epi32(b1_lo, 2);

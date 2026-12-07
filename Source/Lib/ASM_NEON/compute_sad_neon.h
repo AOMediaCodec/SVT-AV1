@@ -182,9 +182,6 @@ static inline uint32_t sad128xh_neon(const uint8_t* src_ptr, uint32_t src_stride
     // as enabling optimal UADALP instruction throughput on CPUs that have either
     // 2 or 4 Neon pipes.
     uint16x8_t sum[8];
-    uint8x16_t s0, s1, s2, s3, s4, s5, s6, s7;
-    uint8x16_t r0, r1, r2, r3, r4, r5, r6, r7;
-    uint8x16_t diff0, diff1, diff2, diff3, diff4, diff5, diff6, diff7;
     uint32x4_t sum_u32;
     uint32_t   i;
 
@@ -194,45 +191,45 @@ static inline uint32_t sad128xh_neon(const uint8_t* src_ptr, uint32_t src_stride
 
     i = h;
     do {
-        s0     = vld1q_u8(src_ptr);
-        r0     = vld1q_u8(ref_ptr);
-        diff0  = vabdq_u8(s0, r0);
-        sum[0] = vpadalq_u8(sum[0], diff0);
+        uint8x16_t s0    = vld1q_u8(src_ptr);
+        uint8x16_t r0    = vld1q_u8(ref_ptr);
+        uint8x16_t diff0 = vabdq_u8(s0, r0);
+        sum[0]           = vpadalq_u8(sum[0], diff0);
 
-        s1     = vld1q_u8(src_ptr + 16);
-        r1     = vld1q_u8(ref_ptr + 16);
-        diff1  = vabdq_u8(s1, r1);
-        sum[1] = vpadalq_u8(sum[1], diff1);
+        uint8x16_t s1    = vld1q_u8(src_ptr + 16);
+        uint8x16_t r1    = vld1q_u8(ref_ptr + 16);
+        uint8x16_t diff1 = vabdq_u8(s1, r1);
+        sum[1]           = vpadalq_u8(sum[1], diff1);
 
-        s2     = vld1q_u8(src_ptr + 32);
-        r2     = vld1q_u8(ref_ptr + 32);
-        diff2  = vabdq_u8(s2, r2);
-        sum[2] = vpadalq_u8(sum[2], diff2);
+        uint8x16_t s2    = vld1q_u8(src_ptr + 32);
+        uint8x16_t r2    = vld1q_u8(ref_ptr + 32);
+        uint8x16_t diff2 = vabdq_u8(s2, r2);
+        sum[2]           = vpadalq_u8(sum[2], diff2);
 
-        s3     = vld1q_u8(src_ptr + 48);
-        r3     = vld1q_u8(ref_ptr + 48);
-        diff3  = vabdq_u8(s3, r3);
-        sum[3] = vpadalq_u8(sum[3], diff3);
+        uint8x16_t s3    = vld1q_u8(src_ptr + 48);
+        uint8x16_t r3    = vld1q_u8(ref_ptr + 48);
+        uint8x16_t diff3 = vabdq_u8(s3, r3);
+        sum[3]           = vpadalq_u8(sum[3], diff3);
 
-        s4     = vld1q_u8(src_ptr + 64);
-        r4     = vld1q_u8(ref_ptr + 64);
-        diff4  = vabdq_u8(s4, r4);
-        sum[4] = vpadalq_u8(sum[4], diff4);
+        uint8x16_t s4    = vld1q_u8(src_ptr + 64);
+        uint8x16_t r4    = vld1q_u8(ref_ptr + 64);
+        uint8x16_t diff4 = vabdq_u8(s4, r4);
+        sum[4]           = vpadalq_u8(sum[4], diff4);
 
-        s5     = vld1q_u8(src_ptr + 80);
-        r5     = vld1q_u8(ref_ptr + 80);
-        diff5  = vabdq_u8(s5, r5);
-        sum[5] = vpadalq_u8(sum[5], diff5);
+        uint8x16_t s5    = vld1q_u8(src_ptr + 80);
+        uint8x16_t r5    = vld1q_u8(ref_ptr + 80);
+        uint8x16_t diff5 = vabdq_u8(s5, r5);
+        sum[5]           = vpadalq_u8(sum[5], diff5);
 
-        s6     = vld1q_u8(src_ptr + 96);
-        r6     = vld1q_u8(ref_ptr + 96);
-        diff6  = vabdq_u8(s6, r6);
-        sum[6] = vpadalq_u8(sum[6], diff6);
+        uint8x16_t s6    = vld1q_u8(src_ptr + 96);
+        uint8x16_t r6    = vld1q_u8(ref_ptr + 96);
+        uint8x16_t diff6 = vabdq_u8(s6, r6);
+        sum[6]           = vpadalq_u8(sum[6], diff6);
 
-        s7     = vld1q_u8(src_ptr + 112);
-        r7     = vld1q_u8(ref_ptr + 112);
-        diff7  = vabdq_u8(s7, r7);
-        sum[7] = vpadalq_u8(sum[7], diff7);
+        uint8x16_t s7    = vld1q_u8(src_ptr + 112);
+        uint8x16_t r7    = vld1q_u8(ref_ptr + 112);
+        uint8x16_t diff7 = vabdq_u8(s7, r7);
+        sum[7]           = vpadalq_u8(sum[7], diff7);
 
         src_ptr += src_stride;
         ref_ptr += ref_stride;
@@ -253,8 +250,6 @@ static inline uint32_t sad128xh_neon(const uint8_t* src_ptr, uint32_t src_stride
 static inline uint32_t sad64xh_neon(const uint8_t* src_ptr, uint32_t src_stride, const uint8_t* ref_ptr,
                                     uint32_t ref_stride, uint32_t h) {
     uint16x8_t sum[4];
-    uint8x16_t s0, s1, s2, s3, r0, r1, r2, r3;
-    uint8x16_t diff0, diff1, diff2, diff3;
     uint32x4_t sum_u32;
     uint32_t   i;
 
@@ -265,25 +260,25 @@ static inline uint32_t sad64xh_neon(const uint8_t* src_ptr, uint32_t src_stride,
 
     i = h;
     do {
-        s0     = vld1q_u8(src_ptr);
-        r0     = vld1q_u8(ref_ptr);
-        diff0  = vabdq_u8(s0, r0);
-        sum[0] = vpadalq_u8(sum[0], diff0);
+        uint8x16_t s0    = vld1q_u8(src_ptr);
+        uint8x16_t r0    = vld1q_u8(ref_ptr);
+        uint8x16_t diff0 = vabdq_u8(s0, r0);
+        sum[0]           = vpadalq_u8(sum[0], diff0);
 
-        s1     = vld1q_u8(src_ptr + 16);
-        r1     = vld1q_u8(ref_ptr + 16);
-        diff1  = vabdq_u8(s1, r1);
-        sum[1] = vpadalq_u8(sum[1], diff1);
+        uint8x16_t s1    = vld1q_u8(src_ptr + 16);
+        uint8x16_t r1    = vld1q_u8(ref_ptr + 16);
+        uint8x16_t diff1 = vabdq_u8(s1, r1);
+        sum[1]           = vpadalq_u8(sum[1], diff1);
 
-        s2     = vld1q_u8(src_ptr + 32);
-        r2     = vld1q_u8(ref_ptr + 32);
-        diff2  = vabdq_u8(s2, r2);
-        sum[2] = vpadalq_u8(sum[2], diff2);
+        uint8x16_t s2    = vld1q_u8(src_ptr + 32);
+        uint8x16_t r2    = vld1q_u8(ref_ptr + 32);
+        uint8x16_t diff2 = vabdq_u8(s2, r2);
+        sum[2]           = vpadalq_u8(sum[2], diff2);
 
-        s3     = vld1q_u8(src_ptr + 48);
-        r3     = vld1q_u8(ref_ptr + 48);
-        diff3  = vabdq_u8(s3, r3);
-        sum[3] = vpadalq_u8(sum[3], diff3);
+        uint8x16_t s3    = vld1q_u8(src_ptr + 48);
+        uint8x16_t r3    = vld1q_u8(ref_ptr + 48);
+        uint8x16_t diff3 = vabdq_u8(s3, r3);
+        sum[3]           = vpadalq_u8(sum[3], diff3);
 
         src_ptr += src_stride;
         ref_ptr += ref_stride;
@@ -300,7 +295,6 @@ static inline uint32_t sad64xh_neon(const uint8_t* src_ptr, uint32_t src_stride,
 static inline uint32_t sad32xh_neon(const uint8_t* src_ptr, uint32_t src_stride, const uint8_t* ref_ptr,
                                     uint32_t ref_stride, uint32_t h) {
     uint16x8_t sum[2];
-    uint8x16_t s0, r0, s1, r1, diff0, diff1;
     uint32_t   i;
 
     sum[0] = vdupq_n_u16(0);
@@ -308,15 +302,15 @@ static inline uint32_t sad32xh_neon(const uint8_t* src_ptr, uint32_t src_stride,
 
     i = h;
     do {
-        s0     = vld1q_u8(src_ptr);
-        r0     = vld1q_u8(ref_ptr);
-        diff0  = vabdq_u8(s0, r0);
-        sum[0] = vpadalq_u8(sum[0], diff0);
+        uint8x16_t s0    = vld1q_u8(src_ptr);
+        uint8x16_t r0    = vld1q_u8(ref_ptr);
+        uint8x16_t diff0 = vabdq_u8(s0, r0);
+        sum[0]           = vpadalq_u8(sum[0], diff0);
 
-        s1     = vld1q_u8(src_ptr + 16);
-        r1     = vld1q_u8(ref_ptr + 16);
-        diff1  = vabdq_u8(s1, r1);
-        sum[1] = vpadalq_u8(sum[1], diff1);
+        uint8x16_t s1    = vld1q_u8(src_ptr + 16);
+        uint8x16_t r1    = vld1q_u8(ref_ptr + 16);
+        uint8x16_t diff1 = vabdq_u8(s1, r1);
+        sum[1]           = vpadalq_u8(sum[1], diff1);
 
         src_ptr += src_stride;
         ref_ptr += ref_stride;
@@ -328,18 +322,17 @@ static inline uint32_t sad32xh_neon(const uint8_t* src_ptr, uint32_t src_stride,
 static inline uint32_t sad16xh_neon(const uint8_t* src_ptr, uint32_t src_stride, const uint8_t* ref_ptr,
                                     uint32_t ref_stride, uint32_t h) {
     uint16x8_t sum;
-    uint8x16_t s, r, diff;
     uint32_t   i;
 
     sum = vdupq_n_u16(0);
 
     i = h;
     do {
-        s = vld1q_u8(src_ptr);
-        r = vld1q_u8(ref_ptr);
+        uint8x16_t s = vld1q_u8(src_ptr);
+        uint8x16_t r = vld1q_u8(ref_ptr);
 
-        diff = vabdq_u8(s, r);
-        sum  = vpadalq_u8(sum, diff);
+        uint8x16_t diff = vabdq_u8(s, r);
+        sum             = vpadalq_u8(sum, diff);
 
         src_ptr += src_stride;
         ref_ptr += ref_stride;
@@ -351,14 +344,13 @@ static inline uint32_t sad16xh_neon(const uint8_t* src_ptr, uint32_t src_stride,
 static inline uint32_t sad4xh_neon(const uint8_t* src_ptr, uint32_t src_stride, const uint8_t* ref_ptr,
                                    uint32_t ref_stride, uint32_t h) {
     uint16x8_t sum;
-    uint8x8_t  s, r;
     uint32_t   i;
 
     sum = vdupq_n_u16(0);
     i   = h / 2;
     do {
-        s = load_u8_4x2(src_ptr, src_stride);
-        r = load_u8_4x2(ref_ptr, ref_stride);
+        uint8x8_t s = load_u8_4x2(src_ptr, src_stride);
+        uint8x8_t r = load_u8_4x2(ref_ptr, ref_stride);
 
         sum = vabal_u8(sum, s, r); // add and accumulate
 

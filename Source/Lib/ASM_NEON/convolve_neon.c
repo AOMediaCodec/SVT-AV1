@@ -1125,14 +1125,12 @@ void svt_av1_convolve_2d_copy_sr_neon(const uint8_t* src, int32_t src_stride, ui
     (void)subpel_y_q4;
     (void)conv_params;
 
-    const uint8_t* src1;
-    uint8_t*       dst1;
-    int            y;
+    int y;
 
     if (!(w & 0x0F)) {
         for (y = 0; y < h; ++y) {
-            src1 = src;
-            dst1 = dst;
+            const uint8_t* src1 = src;
+            uint8_t*       dst1 = dst;
             for (int x = 0; x < (w >> 4); ++x) {
                 vst1q_u8(dst1, vld1q_u8(src1));
                 src1 += 16;

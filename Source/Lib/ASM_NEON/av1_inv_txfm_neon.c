@@ -850,10 +850,9 @@ static inline void lowbd_add_flip_buffer_8xn_neon(int16x8_t* in, uint8_t* output
                                                   int32_t stride_w, int32_t flipud, const int32_t height) {
     int32_t       j    = flipud ? (height - 1) : 0;
     const int32_t step = flipud ? -1 : 1;
-    int16x8_t     temp_output;
     for (int32_t i = 0; i < height; ++i, j += step) {
-        temp_output = vreinterpretq_s16_u16(vmovl_u8(vld1_u8(output_r + i * stride_r)));
-        temp_output = vaddq_s16(temp_output, in[j]);
+        int16x8_t temp_output = vreinterpretq_s16_u16(vmovl_u8(vld1_u8(output_r + i * stride_r)));
+        temp_output           = vaddq_s16(temp_output, in[j]);
         vst1_u8(output_w + i * stride_w, vqmovun_s16(temp_output));
     }
 }
@@ -872,12 +871,11 @@ static inline uint8x16_t lowbd_get_recon_16x16_neon(const uint8x16_t pred, int16
 static inline void lowbd_add_flip_buffer_16xn_neon(int16x8_t* in, uint8_t* output_r, int32_t stride_r,
                                                    uint8_t* output_w, int32_t stride_w, int32_t flipud,
                                                    int32_t height) {
-    uint8x16_t    temp_output_8q;
     int32_t       j    = flipud ? (height - 1) : 0;
     const int32_t step = flipud ? -1 : 1;
     for (int32_t i = 0; i < height; ++i, j += step) {
-        temp_output_8q = vld1q_u8(output_r + i * stride_r);
-        temp_output_8q = lowbd_get_recon_16x16_neon(temp_output_8q, in[j], in[j + height]);
+        uint8x16_t temp_output_8q = vld1q_u8(output_r + i * stride_r);
+        temp_output_8q            = lowbd_get_recon_16x16_neon(temp_output_8q, in[j], in[j + height]);
         vst1q_u8((output_w + i * stride_w), temp_output_8q);
     }
 }
@@ -1249,29 +1247,24 @@ static inline void identity_txfm_round_neon(int16x8_t* input, int16x8_t* output,
                                             int32_t bit) {
     const int32x4_t dup_bits_n_32x4 = vdupq_n_s32((int32_t)(-bit));
     int16x4_t       scale           = vdup_n_s16(sqrt_2_list[txw_idx]);
-    int16x4_t       low_i16, high_i16;
-    int32x4_t       low_i32, high_i32;
     for (int32_t i = 0; i < size; i++) {
         int32x4_t temp_out_low  = vmull_s16(vget_low_s16(input[i]), scale);
         int32x4_t temp_out_high = vmull_s16(vget_high_s16(input[i]), scale);
-        low_i32                 = vrshlq_s32(vrshrq_n_s32(temp_out_low, 12), dup_bits_n_32x4);
-        high_i32                = vrshlq_s32(vrshrq_n_s32(temp_out_high, 12), dup_bits_n_32x4);
-        low_i16                 = vqmovn_s32(low_i32);
-        high_i16                = vqmovn_s32(high_i32);
+        int32x4_t low_i32       = vrshlq_s32(vrshrq_n_s32(temp_out_low, 12), dup_bits_n_32x4);
+        int32x4_t high_i32      = vrshlq_s32(vrshrq_n_s32(temp_out_high, 12), dup_bits_n_32x4);
+        int16x4_t low_i16       = vqmovn_s32(low_i32);
+        int16x4_t high_i16      = vqmovn_s32(high_i32);
         output[i]               = vcombine_s16(low_i16, high_i16);
     }
 }
 
 static inline void round_shift_for_rect(int16x8_t* input, int16x8_t* output, int32_t size) {
-    int32x4_t out_low, out_high;
-    int16x4_t low, high;
-
     for (int32_t z = 0; z < size; ++z) {
-        out_low  = vmull_n_s16(vget_low_s16(input[z]), (int16_t)new_inv_sqrt2);
-        out_high = vmull_n_s16(vget_high_s16(input[z]), (int16_t)new_inv_sqrt2);
+        int32x4_t out_low  = vmull_n_s16(vget_low_s16(input[z]), (int16_t)new_inv_sqrt2);
+        int32x4_t out_high = vmull_n_s16(vget_high_s16(input[z]), (int16_t)new_inv_sqrt2);
 
-        low  = vmovn_s32(vqrshlq_s32(out_low, vdupq_n_s32(-new_sqrt2_bits)));
-        high = vmovn_s32(vqrshlq_s32(out_high, vdupq_n_s32(-new_sqrt2_bits)));
+        int16x4_t low  = vmovn_s32(vqrshlq_s32(out_low, vdupq_n_s32(-new_sqrt2_bits)));
+        int16x4_t high = vmovn_s32(vqrshlq_s32(out_high, vdupq_n_s32(-new_sqrt2_bits)));
 
         output[z] = vcombine_s16(low, high);
     }
