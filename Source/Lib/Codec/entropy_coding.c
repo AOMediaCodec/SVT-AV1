@@ -2383,6 +2383,12 @@ static void write_delta_q(AomWriteBitBuffer* wb, int32_t delta_q) {
     }
 }
 
+// separate_uv_delta_q of the sequence header: whether frame headers carry diff_uv_delta
+static bool get_separate_uv_delta_q(const SequenceControlSet* scs) {
+    return scs->static_config.chroma_u_ac_qindex_offset != scs->static_config.chroma_v_ac_qindex_offset ||
+        scs->static_config.chroma_u_dc_qindex_offset != scs->static_config.chroma_v_dc_qindex_offset;
+}
+
 static void encode_quantization(const PictureParentControlSet* const pcs, AomWriteBitBuffer* wb) {
     const FrameHeader* frm_hdr = &pcs->frm_hdr;
     svt_aom_wb_write_literal(wb, frm_hdr->quantization_params.base_q_idx, QINDEX_BITS);
@@ -2391,7 +2397,11 @@ static void encode_quantization(const PictureParentControlSet* const pcs, AomWri
                              frm_hdr->quantization_params.delta_q_dc[PLANE_V]) ||
         (frm_hdr->quantization_params.delta_q_ac[PLANE_U] != frm_hdr->quantization_params.delta_q_ac[PLANE_V]);
 
-    if (diff_uv_delta) {
+    // The decoder reads diff_uv_delta whenever the sequence header sets separate_uv_delta_q, also when it is 0 (CRF
+    // derives equal Cb and Cr offsets per frame)
+    const bool separate_uv_delta_q = get_separate_uv_delta_q(pcs->scs);
+    assert(separate_uv_delta_q || !diff_uv_delta);
+    if (separate_uv_delta_q) {
         svt_aom_wb_write_bit(wb, diff_uv_delta);
     }
     write_delta_q(wb, frm_hdr->quantization_params.delta_q_dc[PLANE_U]);
@@ -2756,11 +2766,7 @@ static AOM_INLINE void write_color_config(const SequenceControlSet* const scs, A
             svt_aom_wb_write_literal(wb, scs->static_config.chroma_sample_position, 2);
         }
     }
-    bool separate_uv_delta_q = (scs->static_config.chroma_u_ac_qindex_offset !=
-                                    scs->static_config.chroma_v_ac_qindex_offset ||
-                                scs->static_config.chroma_u_dc_qindex_offset !=
-                                    scs->static_config.chroma_v_dc_qindex_offset);
-    svt_aom_wb_write_bit(wb, separate_uv_delta_q);
+    svt_aom_wb_write_bit(wb, get_separate_uv_delta_q(scs));
 }
 
 static void write_sequence_header(SequenceControlSet* scs, AomWriteBitBuffer* wb) {

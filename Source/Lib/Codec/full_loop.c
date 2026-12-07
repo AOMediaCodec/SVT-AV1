@@ -1700,6 +1700,65 @@ static INLINE uint8_t compute_cul_level_fast(const int16_t* const scan, const in
     return (uint8_t)cul_level;
 }
 
+// Points p at row q of the quantizer tables of plane.
+static void set_quant_rows(MacroblockPlane* p, const EncodeContext* enc_ctx, uint32_t bit_depth, int32_t plane,
+                           int32_t q) {
+    const Quants*   qs  = bit_depth == EB_EIGHT_BIT ? &enc_ctx->quants_8bit : &enc_ctx->quants_bd;
+    const Dequants* deq = bit_depth == EB_EIGHT_BIT ? &enc_ctx->deq_8bit : &enc_ctx->deq_bd;
+    switch (plane) {
+    case PLANE_Y:
+        p->quant_qtx       = qs->y_quant[q];
+        p->quant_fp_qtx    = qs->y_quant_fp[q];
+        p->round_fp_qtx    = qs->y_round_fp[q];
+        p->quant_shift_qtx = qs->y_quant_shift[q];
+        p->zbin_qtx        = qs->y_zbin[q];
+        p->round_qtx       = qs->y_round[q];
+        p->dequant_qtx     = deq->y_dequant_qtx[q];
+        break;
+    case PLANE_U:
+        p->quant_qtx       = qs->u_quant[q];
+        p->quant_fp_qtx    = qs->u_quant_fp[q];
+        p->round_fp_qtx    = qs->u_round_fp[q];
+        p->quant_shift_qtx = qs->u_quant_shift[q];
+        p->zbin_qtx        = qs->u_zbin[q];
+        p->round_qtx       = qs->u_round[q];
+        p->dequant_qtx     = deq->u_dequant_qtx[q];
+        break;
+    default:
+        p->quant_qtx       = qs->v_quant[q];
+        p->quant_fp_qtx    = qs->v_quant_fp[q];
+        p->round_fp_qtx    = qs->v_round_fp[q];
+        p->quant_shift_qtx = qs->v_quant_shift[q];
+        p->zbin_qtx        = qs->v_zbin[q];
+        p->round_qtx       = qs->v_round[q];
+        p->dequant_qtx     = deq->v_dequant_qtx[q];
+        break;
+    }
+}
+
+// Points p at copies of its rows, held in rows, that take the DC entry (entry 0) from dc.
+static void merge_dc_rows(MacroblockPlane* p, const MacroblockPlane* dc, int16_t rows[7][8]) {
+    const int16_t** const dst[7] = {&p->quant_qtx,
+                                    &p->quant_fp_qtx,
+                                    &p->round_fp_qtx,
+                                    &p->quant_shift_qtx,
+                                    &p->zbin_qtx,
+                                    &p->round_qtx,
+                                    &p->dequant_qtx};
+    const int16_t* const  src[7] = {dc->quant_qtx,
+                                    dc->quant_fp_qtx,
+                                    dc->round_fp_qtx,
+                                    dc->quant_shift_qtx,
+                                    dc->zbin_qtx,
+                                    dc->round_qtx,
+                                    dc->dequant_qtx};
+    for (int i = 0; i < 7; i++) {
+        memcpy(rows[i], *dst[i], sizeof(rows[i]));
+        rows[i][0] = src[i][0];
+        *dst[i]    = rows[i];
+    }
+}
+
 uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContext* ctx, int32_t* coeff,
                                       int32_t* quant_coeff, int32_t* recon_coeff, uint32_t qindex,
                                       int32_t segmentation_qp_offset, TxSize txsize, uint16_t* eob,
@@ -1732,71 +1791,18 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     if (segmentation_qp_offset != 0) {
         q_index = CLIP3(0, 255, q_index + segmentation_qp_offset);
     }
-    if (component_type != COMPONENT_LUMA) {
-        const int8_t offset = (component_type == COMPONENT_CHROMA_CB)
-            ? pcs->ppcs->frm_hdr.quantization_params.delta_q_dc[1] // we are assuming delta_q_ac == delta_q_dc
-            : pcs->ppcs->frm_hdr.quantization_params.delta_q_dc[2];
-        q_index += offset;
-        q_index = (uint32_t)CLIP3(0, 255, (int32_t)q_index);
-    }
-    if (bit_depth == EB_EIGHT_BIT) {
-        if (component_type == COMPONENT_LUMA) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.y_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.y_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.y_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.y_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.y_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.y_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.y_dequant_qtx[q_index];
-        } else if (component_type == COMPONENT_CHROMA_CB) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.u_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.u_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.u_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.u_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.u_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.u_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.u_dequant_qtx[q_index];
-        }
-
-        else {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.v_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.v_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.v_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.v_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.v_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.v_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.v_dequant_qtx[q_index];
-        }
-    } else {
-        if (component_type == COMPONENT_LUMA) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.y_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.y_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.y_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.y_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.y_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.y_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.y_dequant_qtx[q_index];
-        }
-
-        else if (component_type == COMPONENT_CHROMA_CB) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.u_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.u_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.u_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.u_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.u_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.u_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.u_dequant_qtx[q_index];
-        }
-
-        else {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.v_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.v_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.v_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.v_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.v_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.v_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.v_dequant_qtx[q_index];
-        }
+    // The tables hold row q for qindex q with no qindex offsets (initial_rc_process.c). The decoder dequantizes the DC
+    // coefficient at qindex + delta_q_dc and the AC ones at qindex + delta_q_ac (0 for luma); when the two differ, the
+    // DC entries come from their own row.
+    const QuantizationParams* qparams = &pcs->ppcs->frm_hdr.quantization_params;
+    const int32_t             q_dc    = CLIP3(0, 255, q_index + qparams->delta_q_dc[plane]);
+    const int32_t             q_ac    = CLIP3(0, 255, q_index + qparams->delta_q_ac[plane]);
+    DECLARE_ALIGNED(16, int16_t, dc_rows[7][8]);
+    set_quant_rows(&candidate_plane, enc_ctx, bit_depth, plane, q_ac);
+    if (q_dc != q_ac) {
+        MacroblockPlane dc_plane;
+        set_quant_rows(&dc_plane, enc_ctx, bit_depth, plane, q_dc);
+        merge_dc_rows(&candidate_plane, &dc_plane, dc_rows);
     }
 
     const ScanOrder* const scan_order = get_scan_order(txsize, tx_type);
