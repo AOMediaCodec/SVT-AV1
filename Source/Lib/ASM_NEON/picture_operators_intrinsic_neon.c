@@ -452,14 +452,14 @@ static const uint8_t unpack_tbl[64] = {0,  0,  0,  0,  1,  1,  1,  1,  2,  2,  2
                                        8,  8,  8,  8,  9,  9,  9,  9,  10, 10, 10, 10, 11, 11, 11, 11,
                                        12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15};
 
-static const int8_t shift[4] = {0, 2, 4, 6};
+static const int8_t pic_shift[4] = {0, 2, 4, 6};
 
 static inline void compressed_packmsb_8x2h(const uint8_t* in8_bit_buffer, uint32_t in8_stride,
                                            const uint8_t* inn_bit_buffer, uint32_t inn_stride,
                                            uint16_t* out16_bit_buffer, uint32_t out_stride, uint32_t height) {
     const uint8x8_t idx0_1   = vld1_u8(unpack_tbl + 0 * 8);
     const uint8x8_t idx2_3   = vld1_u8(unpack_tbl + 1 * 8);
-    const int8x8_t  shift_s8 = vreinterpret_s8_s32(vld1_dup_s32((const int32_t*)shift));
+    const int8x8_t  shift_s8 = vreinterpret_s8_s32(vld1_dup_s32((const int32_t*)pic_shift));
 
     do {
         const uint8x8_t in_2_bit = load_u8_2x2(inn_bit_buffer, inn_stride);
@@ -493,7 +493,7 @@ static inline void compressed_packmsb_16x2h(const uint8_t* in8_bit_buffer, uint3
                                             uint16_t* out16_bit_buffer, uint32_t out_stride, uint32_t height) {
     const uint8x16_t idx0_3   = vld1q_u8(unpack_tbl + 0 * 16);
     const uint8x16_t idx4_7   = vld1q_u8(unpack_tbl + 1 * 16);
-    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)shift));
+    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)pic_shift));
 
     do {
         const uint8x8_t  in_2_bit_lo = load_u8_4x2(inn_bit_buffer, inn_stride);
@@ -534,7 +534,7 @@ static inline void compressed_packmsb_32x2h(const uint8_t* in8_bit_buffer, uint3
     const uint8x16_t idx4_7   = vld1q_u8(unpack_tbl + 1 * 16);
     const uint8x16_t idx8_11  = vld1q_u8(unpack_tbl + 2 * 16);
     const uint8x16_t idx12_15 = vld1q_u8(unpack_tbl + 3 * 16);
-    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)shift));
+    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)pic_shift));
 
     do {
         const uint8x16_t in_2_bit = load_u8_8x2(inn_bit_buffer, inn_stride);
@@ -588,7 +588,7 @@ static inline void compressed_packmsb_64xh(const uint8_t* in8_bit_buffer, uint32
     const uint8x16_t idx4_7   = vld1q_u8(unpack_tbl + 1 * 16);
     const uint8x16_t idx8_11  = vld1q_u8(unpack_tbl + 2 * 16);
     const uint8x16_t idx12_15 = vld1q_u8(unpack_tbl + 3 * 16);
-    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)shift));
+    const int8x16_t  shift_s8 = vreinterpretq_s8_s32(vld1q_dup_s32((const int32_t*)pic_shift));
 
     // one row per iteration
     do {
