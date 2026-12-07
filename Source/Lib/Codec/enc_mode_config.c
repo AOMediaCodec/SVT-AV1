@@ -732,9 +732,9 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     // Set pre-hme level (0-2)
     uint8_t prehme_level = 0;
     if (rtc_tune) {
-        if (enc_mode <= ENC_M8) {
+        if (enc_mode <= ENC_M7) {
             prehme_level = 2;
-        } else if (enc_mode <= ENC_M10 || (enc_mode == ENC_M11 && !use_flat_ipp)) {
+        } else if (enc_mode <= ENC_M9 || (enc_mode <= ENC_M11 && !use_flat_ipp)) {
             prehme_level = 4;
         } else {
             prehme_level = 0;
@@ -1532,7 +1532,7 @@ static uint8_t get_dlf_level_rtc(PictureControlSet* pcs, EncMode enc_mode, int i
         dlf_level       = 6;
         modulation_mode = 3;
     } else if (enc_mode <= ENC_M10) {
-        dlf_level       = 7;
+        dlf_level       = is_base && pcs->slice_type != I_SLICE ? 6 : 7;
         modulation_mode = 3;
     } else {
         dlf_level       = 0;
@@ -2371,6 +2371,8 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
                 cdef_search_level = 5;
             } else if (enc_mode <= ENC_M9) {
                 cdef_search_level = is_islice ? 5 : 6;
+            } else if (enc_mode <= ENC_M10) {
+                cdef_search_level = is_islice ? 5 : frame_is_boosted(pcs) || frame_is_leaf(pcs) ? 7 : 6;
             } else if (enc_mode <= ENC_M11) {
                 cdef_search_level = is_islice ? 5 : 7;
             } else if (enc_mode <= ENC_M12 && pcs->pic_avg_variance < RTC_ULTRA_LOW_VARIANCE_TH) {
@@ -4006,6 +4008,18 @@ static void set_rdoq_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         rdoq_ctrls->inter_quant_b   = 1;
         rdoq_ctrls->inter_y_rd_mult = 20;
         break;
+    case 7:
+        // Level 6 with the fast coefficient optimization on dense blocks (eob >= 30% of the block area)
+        rdoq_ctrls->enabled         = 1;
+        rdoq_ctrls->cut_off_num     = 0;
+        rdoq_ctrls->skip_uv         = 0;
+        rdoq_ctrls->dct_dct_only    = 0;
+        rdoq_ctrls->eob_th          = (uint8_t)~0;
+        rdoq_ctrls->eob_fast_th     = 30;
+        rdoq_ctrls->skip_uv_bypass  = 1;
+        rdoq_ctrls->inter_quant_b   = 1;
+        rdoq_ctrls->inter_y_rd_mult = 20;
+        break;
     default:
         assert(0);
         break;
@@ -5525,7 +5539,7 @@ void svt_aom_get_intra_mode_levels_rtc(EncMode enc_mode, bool is_islice, int tra
     } else if (enc_mode <= ENC_M8) {
         intra_level                = (is_islice || transition_present == 1) ? 4 : 6;
         dist_based_ang_intra_level = 1;
-    } else if (enc_mode <= ENC_M10) {
+    } else if (enc_mode <= ENC_M9) {
         intra_level                = (is_islice || transition_present == 1) ? 4 : 6;
         dist_based_ang_intra_level = 2;
     } else {
@@ -7210,7 +7224,7 @@ static void get_max_block_size_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     EncMode enc_mode = SVT_ENC_MODE(pcs->enc_mode);
 
     uint32_t base_me_var_th;
-    if (enc_mode <= ENC_M8) {
+    if (enc_mode <= ENC_M7) {
         base_me_var_th = (uint32_t)~0;
     } else {
         base_me_var_th = HIGH_8x8_DIST_VAR_TH;
@@ -7855,7 +7869,7 @@ void svt_aom_sig_deriv_enc_dec_light_pd1_rtc(PictureControlSet* pcs, ModeDecisio
     uint8_t me_subpel_level = 0;
     if (pcs->me_subpel_level) {
         if (use_flat_ipp) {
-            if (enc_mode <= ENC_M8) {
+            if (enc_mode <= ENC_M9) {
                 if (lpd1_level <= LPD1_LVL_0) {
                     me_subpel_level = 4;
                 } else if (lpd1_level <= LPD1_LVL_3) {
@@ -8733,7 +8747,7 @@ uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_isli
 
 uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice) {
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M8) {
+    if (enc_mode <= ENC_M7) {
         update_cdf_level = is_islice ? 1 : 0;
     } else {
         update_cdf_level = 0;
@@ -9756,11 +9770,13 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set RDOQ level; the M8-M9 inter level is tuned for 1 and 2 temporal layers
     if (ppcs->hierarchical_levels <= 1) {
         if (enc_mode <= ENC_M7) {
-            pcs->rdoq_level = 1;
-        } else if (enc_mode <= ENC_M9) {
+            pcs->rdoq_level = is_base ? 1 : 6;
+        } else if (enc_mode <= ENC_M8) {
             pcs->rdoq_level = is_islice ? 1 : 6;
+        } else if (enc_mode <= ENC_M9) {
+            pcs->rdoq_level = is_islice ? 1 : 7;
         } else if (enc_mode <= ENC_M10) {
-            pcs->rdoq_level = is_islice ? 1 : 0;
+            pcs->rdoq_level = is_islice ? 0 : 7;
         } else {
             pcs->rdoq_level = 0;
         }
@@ -9800,12 +9816,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
-    pcs->pic_filter_intra_level = get_filter_intra_level_rtc();
-    if (pcs->enc_mode <= ENC_M7) {
-        pcs->ppcs->use_accurate_part_ctx = true;
-    } else {
-        pcs->ppcs->use_accurate_part_ctx = false;
-    }
+    pcs->pic_filter_intra_level      = get_filter_intra_level_rtc();
+    pcs->ppcs->use_accurate_part_ctx = false;
 
     FrameHeader* frm_hdr = &ppcs->frm_hdr;
     if (!frm_hdr->disable_cdf_update) {
@@ -9833,7 +9845,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 #endif
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
 #endif
-    if (enc_mode <= ENC_M8) {
+    if (enc_mode <= ENC_M9) {
         pcs->approx_inter_rate = 0;
     } else {
         pcs->approx_inter_rate = 2;
@@ -9841,7 +9853,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     if (is_islice || transition_present) {
         pcs->skip_intra = 0;
     } else {
-        if (enc_mode <= ENC_M8) {
+        if (enc_mode <= ENC_M10) {
             pcs->skip_intra = 0;
         } else {
             pcs->skip_intra = pcs->ppcs->norm_me_dist > 5000 ? 0 : 1;
@@ -9868,7 +9880,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     // Set the level for the txt search
     pcs->txt_level = 0;
-    if (enc_mode <= ENC_M8) {
+    if (enc_mode <= ENC_M7) {
+        pcs->txt_level = 7;
+    } else if (enc_mode <= ENC_M8) {
         pcs->txt_level = is_base ? 7 : 9;
     } else if (enc_mode <= ENC_M11) {
         pcs->txt_level = 9;
@@ -9880,6 +9894,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->tx_shortcut_level = 0;
     if (enc_mode <= ENC_M7) {
         pcs->tx_shortcut_level = 0;
+    } else if (enc_mode <= ENC_M8) {
+        pcs->tx_shortcut_level = is_islice || !frame_is_leaf(ppcs) ? 0 : 3;
     } else if (enc_mode <= ENC_M9) {
         pcs->tx_shortcut_level = is_islice ? 0 : 3;
     } else {
@@ -9894,7 +9910,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
     // Set the level the interpolation search
     pcs->interpolation_search_level = 0;
-    if (enc_mode <= ENC_M7) {
+    if (enc_mode <= ENC_M8) {
         pcs->interpolation_search_level = 2;
     } else if (enc_mode <= ENC_M10) {
         pcs->interpolation_search_level = 4;
@@ -9984,7 +10000,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     // Set the level for nic
-    pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode);
+    pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode == ENC_M9 ? ENC_M10 : enc_mode);
 
     // Set the level for SQ me-search
     pcs->md_sq_mv_search_level = 0;
@@ -9993,7 +10009,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->md_nsq_mv_search_level = 2;
     // Set the level for PME search
     if (use_flat_ipp) {
-        if (enc_mode <= ENC_M7) {
+        if (enc_mode <= ENC_M8) {
             pcs->md_pme_level = 4;
         } else {
             pcs->md_pme_level = 0;
@@ -10044,8 +10060,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->pic_depth_removal_level = 0;
     } else if (enc_mode <= ENC_M8) {
         pcs->pic_depth_removal_level = 0;
-    } else if (enc_mode <= ENC_M9) {
-        pcs->pic_depth_removal_level = 4;
     } else if (enc_mode <= ENC_M10) {
         pcs->pic_depth_removal_level = 5;
     } else if (enc_mode <= ENC_M11) {
@@ -10079,7 +10093,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     if (is_islice) {
         pcs->pic_lpd1_lvl = 0;
     } else if (enc_mode <= ENC_M7) {
-        pcs->pic_lpd1_lvl = use_flat_ipp ? 1 : 0;
+        pcs->pic_lpd1_lvl = 0;
     } else if (enc_mode <= ENC_M9) {
         pcs->pic_lpd1_lvl = 2;
     } else if (enc_mode <= ENC_M10) {
@@ -10126,7 +10140,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
-        EncMode dlf_enc_mode = enc_mode;
+        EncMode dlf_enc_mode = enc_mode == ENC_M7 ? ENC_M8 : enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
             // trade off more accurate deblocking for longer encode time
