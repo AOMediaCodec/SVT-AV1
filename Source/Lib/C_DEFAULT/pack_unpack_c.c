@@ -19,15 +19,13 @@ void svt_enc_msb_pack2_d(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8_t* 
                          uint16_t* out16_bit_buffer, uint32_t inn_stride, uint32_t out_stride, uint32_t width,
                          uint32_t height) {
     uint64_t j, k;
-    uint16_t out_pixel;
-    uint8_t  n_bit_pixel;
 
     //SIMD hint: use _mm_unpacklo_epi8 +_mm_unpackhi_epi8 to do the concatenation
 
     for (j = 0; j < height; j++) {
         for (k = 0; k < width; k++) {
-            out_pixel   = (in8_bit_buffer[k + j * in8_stride]) << 2;
-            n_bit_pixel = (inn_bit_buffer[k + j * inn_stride] >> 6) & 3;
+            uint16_t out_pixel   = (in8_bit_buffer[k + j * in8_stride]) << 2;
+            uint8_t  n_bit_pixel = (inn_bit_buffer[k + j * inn_stride] >> 6) & 3;
 
             out16_bit_buffer[k + j * out_stride] = out_pixel | n_bit_pixel;
         }
@@ -42,17 +40,14 @@ void svt_compressed_packmsb_c(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint
                               uint32_t inn_stride, uint16_t* out16_bit_buffer, uint32_t out_stride, uint32_t width,
                               uint32_t height) {
     uint64_t row, k_idx;
-    uint16_t out_pixel;
-    uint8_t  n_bit_pixel;
-    uint8_t  four_2bit_pels;
 
     for (row = 0; row < height; row++) {
         for (k_idx = 0; k_idx < width / 4; k_idx++) {
-            four_2bit_pels = inn_bit_buffer[k_idx + row * inn_stride];
+            uint8_t four_2bit_pels = inn_bit_buffer[k_idx + row * inn_stride];
 
-            n_bit_pixel = (four_2bit_pels >> 6) & 3;
+            uint8_t n_bit_pixel = (four_2bit_pels >> 6) & 3;
 
-            out_pixel                                          = in8_bit_buffer[k_idx * 4 + 0 + row * in8_stride] << 2;
+            uint16_t out_pixel                                 = in8_bit_buffer[k_idx * 4 + 0 + row * in8_stride] << 2;
             out16_bit_buffer[k_idx * 4 + 0 + row * out_stride] = out_pixel | n_bit_pixel;
 
             n_bit_pixel                                        = (four_2bit_pels >> 4) & 3;
@@ -181,14 +176,12 @@ void svt_enc_msb_un_pack2_d(uint16_t* in16_bit_buffer, uint32_t in_stride, uint8
                             uint8_t* outn_bit_buffer, uint32_t out8_stride, uint32_t outn_stride, uint32_t width,
                             uint32_t height) {
     uint64_t j, k;
-    uint16_t in_pixel;
-    uint8_t  tmp_pixel;
     for (j = 0; j < height; j++) {
         for (k = 0; k < width; k++) {
-            in_pixel                             = in16_bit_buffer[k + j * in_stride];
+            uint16_t in_pixel                    = in16_bit_buffer[k + j * in_stride];
             out8_bit_buffer[k + j * out8_stride] = (uint8_t)(in_pixel >> 2);
             if (outn_bit_buffer) {
-                tmp_pixel                            = (uint8_t)(in_pixel << 6);
+                uint8_t tmp_pixel                    = (uint8_t)(in_pixel << 6);
                 outn_bit_buffer[k + j * outn_stride] = tmp_pixel;
             }
         }

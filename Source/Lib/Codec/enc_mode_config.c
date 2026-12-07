@@ -3116,10 +3116,6 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
         // me_distortion => EB_8_BIT_MD
         uint32_t fast_lambda = ctx->fast_lambda_md[EB_8_BIT_MD];
 
-        uint32_t sb_size = 64 * 64;
-
-        uint64_t cost_th_rate = 1 << 13;
-
         uint64_t disallow_4x4_cost_th_multiplier         = 0;
         uint64_t disallow_below_16x16_cost_th_multiplier = 0;
         uint64_t disallow_below_32x32_cost_th_multiplier = 0;
@@ -3312,7 +3308,9 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             disallow_below_64x64_cost_th_multiplier = 0;
         }
         if (depth_removal_ctrls->enabled) {
-            SbGeom* sb_geom = &pcs->ppcs->sb_geom[ctx->sb_index];
+            uint32_t sb_size      = 64 * 64;
+            uint64_t cost_th_rate = 1 << 13;
+            SbGeom*  sb_geom      = &pcs->ppcs->sb_geom[ctx->sb_index];
 
             // Use info from ref. frames (if available)
             bool use_ref_info = pcs->scs->static_config.rtc ? false : true;

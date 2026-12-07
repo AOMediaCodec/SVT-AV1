@@ -1588,11 +1588,11 @@ void svt_av1_calc_target_weighted_pred_above_c(uint8_t is16bit, MacroBlockD* xd,
     const int            bw     = xd->n4_w << MI_SIZE_LOG2;
     const uint8_t* const mask1d = svt_av1_get_obmc_mask(ctxt->overlap);
     assert(mask1d != NULL);
-    int32_t*       wsrc = ctxt->wsrc_buf + (rel_mi_col * MI_SIZE);
-    int32_t*       mask = ctxt->mask_buf + (rel_mi_col * MI_SIZE);
-    const uint8_t* tmp  = ctxt->tmp + rel_mi_col * MI_SIZE;
+    const uint8_t* tmp = ctxt->tmp + rel_mi_col * MI_SIZE;
 
     {
+        int32_t* wsrc = ctxt->wsrc_buf + (rel_mi_col * MI_SIZE);
+        int32_t* mask = ctxt->mask_buf + (rel_mi_col * MI_SIZE);
         for (int row = 0; row < ctxt->overlap; ++row) {
             const uint8_t m0 = mask1d[row];
             const uint8_t m1 = AOM_BLEND_A64_MAX_ALPHA - m0;

@@ -2841,7 +2841,6 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
             } else {
                 const __m256i factor_256          = _mm256_set1_epi32(factor);
                 const __m256i offset_comp_avg_256 = _mm256_set1_epi32(offset_comp_avg);
-                __m256i       r[2];
 
                 prepare_half_coeffs_2tap_avx2(filter_params_x, subpel_x_q4, coeffs_256);
 
@@ -2857,6 +2856,7 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
                     } while (y);
                 } else if (w == 16) {
                     do {
+                        __m256i r[2];
                         x_convolve_2tap_16x2_avx2(src_ptr, src_stride, coeffs_256, r);
                         jnt_comp_avg_round_store_16x2_avx2(
                             r, factor_256, offset_comp_avg_256, dst, dst_stride, dst8, dst8_stride);
@@ -2930,7 +2930,6 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
                 }
             } else {
                 const __m256i offset_avg_256 = _mm256_set1_epi16(offset_avg);
-                __m256i       r[2];
 
                 prepare_half_coeffs_2tap_avx2(filter_params_x, subpel_x_q4, coeffs_256);
 
@@ -2945,6 +2944,7 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
                     } while (y);
                 } else if (w == 16) {
                     do {
+                        __m256i r[2];
                         x_convolve_2tap_16x2_avx2(src_ptr, src_stride, coeffs_256, r);
                         jnt_avg_round_store_16x2_avx2(r, offset_avg_256, dst, dst_stride, dst8, dst8_stride);
                         src_ptr += 2 * src_stride;
@@ -3014,7 +3014,6 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
             }
         } else {
             const __m256i offset_no_avg_256 = _mm256_set1_epi16(offset_no_avg);
-            __m256i       r[2];
 
             prepare_half_coeffs_2tap_avx2(filter_params_x, subpel_x_q4, coeffs_256);
 
@@ -3028,6 +3027,7 @@ static void jnt_convolve_x_2tap_avx2(const uint8_t* const src, const int32_t src
                 } while (y);
             } else if (w == 16) {
                 do {
+                    __m256i r[2];
                     x_convolve_2tap_16x2_avx2(src_ptr, src_stride, coeffs_256, r);
                     jnt_no_avg_round_store_16x2_avx2(r, offset_no_avg_256, dst, dst_stride);
                     src_ptr += 2 * src_stride;

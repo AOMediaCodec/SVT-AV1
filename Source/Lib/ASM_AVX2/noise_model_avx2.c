@@ -74,18 +74,16 @@ void svt_av1_add_block_observations_internal_avx2(uint32_t n, const double val, 
 
 void svt_av1_pointwise_multiply_avx2(const float* a, float* b, float* c, double* b_d, double* c_d, int32_t n) {
     int32_t i = 0;
-    __m256  a_ps, b_ps, c_ps;
-    __m128  tmp_ps1, tmp_ps2;
 
     for (; i + 8 - 1 < n; i += 8) {
-        a_ps = _mm256_loadu_ps(a + i);
+        __m256 a_ps = _mm256_loadu_ps(a + i);
 
-        tmp_ps1 = _mm256_cvtpd_ps(_mm256_loadu_pd(b_d + i));
-        tmp_ps2 = _mm256_cvtpd_ps(_mm256_loadu_pd(b_d + i + 4));
-        b_ps    = _mm256_insertf128_ps(_mm256_castps128_ps256(tmp_ps1), tmp_ps2, 0x1);
-        tmp_ps1 = _mm256_cvtpd_ps(_mm256_loadu_pd(c_d + i));
-        tmp_ps2 = _mm256_cvtpd_ps(_mm256_loadu_pd(c_d + i + 4));
-        c_ps    = _mm256_insertf128_ps(_mm256_castps128_ps256(tmp_ps1), tmp_ps2, 0x1);
+        __m128 tmp_ps1 = _mm256_cvtpd_ps(_mm256_loadu_pd(b_d + i));
+        __m128 tmp_ps2 = _mm256_cvtpd_ps(_mm256_loadu_pd(b_d + i + 4));
+        __m256 b_ps    = _mm256_insertf128_ps(_mm256_castps128_ps256(tmp_ps1), tmp_ps2, 0x1);
+        tmp_ps1        = _mm256_cvtpd_ps(_mm256_loadu_pd(c_d + i));
+        tmp_ps2        = _mm256_cvtpd_ps(_mm256_loadu_pd(c_d + i + 4));
+        __m256 c_ps    = _mm256_insertf128_ps(_mm256_castps128_ps256(tmp_ps1), tmp_ps2, 0x1);
 
         _mm256_storeu_ps(b + i, _mm256_mul_ps(a_ps, b_ps));
         _mm256_storeu_ps(c + i, _mm256_mul_ps(a_ps, c_ps));
@@ -99,14 +97,13 @@ void svt_av1_pointwise_multiply_avx2(const float* a, float* b, float* c, double*
 void svt_av1_apply_window_function_to_plane_avx2(int32_t y_size, int32_t x_size, float* result_ptr,
                                                  uint32_t result_stride, float* block, float* plane,
                                                  const float* window_function) {
-    __m256 block_ps, plane_ps, wnd_funct_ps, res_ps;
     for (int32_t y = 0; y < y_size; ++y) {
         int32_t x = 0;
         for (; x + 8 - 1 < x_size; x += 8) {
-            block_ps     = _mm256_loadu_ps(block + y * x_size + x);
-            plane_ps     = _mm256_loadu_ps(plane + y * x_size + x);
-            wnd_funct_ps = _mm256_loadu_ps(window_function + y * x_size + x);
-            res_ps       = _mm256_loadu_ps(result_ptr + y * result_stride + x);
+            __m256 block_ps     = _mm256_loadu_ps(block + y * x_size + x);
+            __m256 plane_ps     = _mm256_loadu_ps(plane + y * x_size + x);
+            __m256 wnd_funct_ps = _mm256_loadu_ps(window_function + y * x_size + x);
+            __m256 res_ps       = _mm256_loadu_ps(result_ptr + y * result_stride + x);
 
             block_ps = _mm256_add_ps(block_ps, plane_ps);
             block_ps = _mm256_mul_ps(block_ps, wnd_funct_ps);
@@ -184,16 +181,14 @@ void svt_aom_flat_block_finder_extract_block_avx2(const AomFlatBlockFinder* bloc
                 }
             }
         } else {
-            __m256d       data_pd;
-            __m256i       data_epi32;
             const __m256d recp_norm_pd = _mm256_set1_pd(recp_norm);
             for (yi = 0; yi < block_size; ++yi) {
                 const int32_t   y          = clamp(offsy + yi, 0, h - 1);
                 const uint16_t* data16_ptr = data16 + y * stride + offsx;
                 for (xi = 0; xi + 8 - 1 < block_size; xi += 8) {
-                    data_epi32 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(data16_ptr + xi)));
-                    data_pd    = _mm256_cvtepi32_pd(_mm256_castsi256_si128(data_epi32));
-                    data_pd    = _mm256_mul_pd(data_pd, recp_norm_pd);
+                    __m256i data_epi32 = _mm256_cvtepu16_epi32(_mm_loadu_si128((__m128i*)(data16_ptr + xi)));
+                    __m256d data_pd    = _mm256_cvtepi32_pd(_mm256_castsi256_si128(data_epi32));
+                    data_pd            = _mm256_mul_pd(data_pd, recp_norm_pd);
                     _mm256_storeu_pd(block + yi * block_size + xi, data_pd);
 
                     data_pd = _mm256_cvtepi32_pd(_mm256_extracti128_si256(data_epi32, 0x1));
@@ -215,16 +210,14 @@ void svt_aom_flat_block_finder_extract_block_avx2(const AomFlatBlockFinder* bloc
                 }
             }
         } else {
-            __m256d       data_pd;
-            __m256i       data_epi32;
             const __m256d recp_norm_pd = _mm256_set1_pd(recp_norm);
             for (yi = 0; yi < block_size; ++yi) {
                 const int32_t  y        = clamp(offsy + yi, 0, h - 1);
                 const uint8_t* data_ptr = data + y * stride + offsx;
                 for (xi = 0; xi + 8 - 1 < block_size; xi += 8) {
-                    data_epi32 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(data_ptr + xi)));
-                    data_pd    = _mm256_cvtepi32_pd(_mm256_castsi256_si128(data_epi32));
-                    data_pd    = _mm256_mul_pd(data_pd, recp_norm_pd);
+                    __m256i data_epi32 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)(data_ptr + xi)));
+                    __m256d data_pd    = _mm256_cvtepi32_pd(_mm256_castsi256_si128(data_epi32));
+                    data_pd            = _mm256_mul_pd(data_pd, recp_norm_pd);
                     _mm256_storeu_pd(block + yi * block_size + xi, data_pd);
 
                     data_pd = _mm256_cvtepi32_pd(_mm256_extracti128_si256(data_epi32, 0x1));
@@ -241,10 +234,9 @@ void svt_aom_flat_block_finder_extract_block_avx2(const AomFlatBlockFinder* bloc
     multiply_mat_3_3_1(at_a_inv, at_a_inv__b, plane_coords);
     multiply_mat_n_3_1(A, plane_coords, plane, n);
 
-    __m256d block_pd, plane_pd;
     for (i = 0; i + 8 - 1 < n; i += 8) {
-        block_pd = _mm256_loadu_pd(block + i);
-        plane_pd = _mm256_loadu_pd(plane + i);
+        __m256d block_pd = _mm256_loadu_pd(block + i);
+        __m256d plane_pd = _mm256_loadu_pd(plane + i);
         _mm256_storeu_pd(block + i, _mm256_sub_pd(block_pd, plane_pd));
         block_pd = _mm256_loadu_pd(block + i + 4);
         plane_pd = _mm256_loadu_pd(plane + i + 4);

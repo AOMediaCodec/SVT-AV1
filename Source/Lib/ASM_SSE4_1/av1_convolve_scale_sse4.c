@@ -383,7 +383,6 @@ static void highbd_vfilter8(const int16_t* src, int src_stride, uint16_t* dst, i
             uint16_t*      dst_x    = dst + y * dst_stride + x;
             CONV_BUF_TYPE* dst_16_x = dst16 + y * dst16_stride + x;
 
-            __m128i result;
             if (conv_params->is_compound) {
                 if (conv_params->do_average) {
                     __m128i p_32 = _mm_cvtepu16_epi32(_mm_loadl_epi64((__m128i*)dst_16_x));
@@ -406,7 +405,7 @@ static void highbd_vfilter8(const int16_t* src, int src_stride, uint16_t* dst, i
                 }
             } else {
                 const __m128i subbed = _mm_sub_epi32(shifted, sub);
-                result               = _mm_sra_epi16(_mm_add_epi32(subbed, bits_const), bits_shift);
+                __m128i       result = _mm_sra_epi16(_mm_add_epi32(subbed, bits_const), bits_shift);
                 result               = _mm_packus_epi32(result, result);
                 result               = _mm_min_epi16(result, clip_pixel_);
                 _mm_storel_epi64((__m128i*)dst_x, result);

@@ -213,7 +213,6 @@ static INLINE void get_4_nz_map_contexts_2d_sse2(const uint8_t* levels, const in
     const __m128i pos_to_offset_large = _mm_set1_epi8(21);
     __m128i pos_to_offset = (height == 4) ? _mm_setr_epi8(0, 1, 6, 6, 1, 6, 6, 21, 6, 6, 21, 21, 6, 21, 21, 21)
                                           : _mm_setr_epi8(0, 11, 11, 11, 11, 11, 11, 11, 6, 6, 21, 21, 6, 21, 21, 21);
-    __m128i count;
     __m128i level[5];
     int8_t* cc  = coeff_contexts;
     int32_t row = height;
@@ -222,8 +221,8 @@ static INLINE void get_4_nz_map_contexts_2d_sse2(const uint8_t* levels, const in
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)cc, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -239,7 +238,6 @@ static INLINE void get_8_coeff_contexts_2d_avx2(const uint8_t* levels, const int
     const int32_t stride = 8 + TX_PAD_HOR;
     int8_t*       cc     = coeff_contexts;
     int32_t       row    = height;
-    __m256i       count;
     __m256i       level[5];
     __m256i       pos_to_offset[2];
 
@@ -262,8 +260,8 @@ static INLINE void get_8_coeff_contexts_2d_avx2(const uint8_t* levels, const int
 
     do {
         load_levels_8x4x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset[0]);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset[0]);
         _mm256_storeu_si256((__m256i*)cc, count);
         pos_to_offset[0] = pos_to_offset[1];
         levels += 4 * stride;
@@ -281,7 +279,6 @@ static INLINE void get_16_coeff_contexts_2d_avx2(const uint8_t* levels, const in
     int8_t*       cc     = coeff_contexts;
     int32_t       row    = height;
     __m256i       pos_to_offset[3];
-    __m256i       count;
     __m256i       level[5];
 
     assert(!(width % 16));
@@ -307,8 +304,8 @@ static INLINE void get_16_coeff_contexts_2d_avx2(const uint8_t* levels, const in
 
     do {
         load_levels_16x2x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset[0]);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset[0]);
         _mm256_storeu_si256((__m256i*)cc, count);
 
         pos_to_offset[0] = pos_to_offset[1];
@@ -330,7 +327,6 @@ static INLINE void get_32n_coeff_contexts_2d_avx2(const uint8_t* levels, const i
     int32_t       row    = height;
     __m256i       pos_to_offset[5];
     __m256i       pos_to_offset_large[3];
-    __m256i       count;
     __m256i       level[5];
 
     assert(!(width % 32));
@@ -364,8 +360,8 @@ static INLINE void get_32n_coeff_contexts_2d_avx2(const uint8_t* levels, const i
 
         do {
             load_levels_32x1x5_avx2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_avx2(level);
-            count = _mm256_add_epi8(count, pos_to_offset[0]);
+            __m256i count = get_coeff_contexts_kernel_avx2(level);
+            count         = _mm256_add_epi8(count, pos_to_offset[0]);
             _mm256_storeu_si256((__m256i*)cc, count);
             levels += 32;
             cc += 32;
@@ -404,7 +400,6 @@ static INLINE void get_4_nz_map_contexts_hor_sse2(const uint8_t* levels, const i
                                                 SIG_COEF_CONTEXTS_2D + 5,
                                                 SIG_COEF_CONTEXTS_2D + 10,
                                                 SIG_COEF_CONTEXTS_2D + 10);
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -412,8 +407,8 @@ static INLINE void get_4_nz_map_contexts_hor_sse2(const uint8_t* levels, const i
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         levels += 4 * stride;
         coeff_contexts += 16;
@@ -444,15 +439,14 @@ static INLINE void get_8_coeff_contexts_hor_avx2(const uint8_t* levels, const in
     __m256i pos_to_offset = set_128x2(pos_to_offset_small, pos_to_offset_small);
 
     int32_t row = height;
-    __m256i count;
     __m256i level[5];
 
     assert(!(height % 4));
 
     do {
         load_levels_8x4x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset);
         _mm256_storeu_si256((__m256i*)coeff_contexts, count);
         levels += 4 * stride;
         coeff_contexts += 32;
@@ -463,7 +457,6 @@ static INLINE void get_8_coeff_contexts_hor_avx2(const uint8_t* levels, const in
 static INLINE void get_16_coeff_contexts_hor_avx2(const uint8_t* levels, const int32_t width, const int32_t height,
                                                   const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
     const int32_t stride = width + TX_PAD_HOR;
-    __m256i       count;
     __m256i       level[5];
     int32_t       row = height;
 
@@ -490,8 +483,8 @@ static INLINE void get_16_coeff_contexts_hor_avx2(const uint8_t* levels, const i
 
     do {
         load_levels_16x2x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset);
         _mm256_storeu_si256((__m256i*)coeff_contexts, count);
 
         levels += 32 + 2 * TX_PAD_HOR;
@@ -504,7 +497,6 @@ static INLINE void get_32n_coeff_contexts_hor_avx2(const uint8_t* levels, const 
                                                    const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
     const int32_t stride              = width + TX_PAD_HOR;
     const __m256i pos_to_offset_large = _mm256_set1_epi8(SIG_COEF_CONTEXTS_2D + 10);
-    __m256i       count;
     __m256i       level[5];
     int32_t       row = height;
 
@@ -547,8 +539,8 @@ static INLINE void get_32n_coeff_contexts_hor_avx2(const uint8_t* levels, const 
 
         do {
             load_levels_32x1x5_avx2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_avx2(level);
-            count = _mm256_add_epi8(count, pos_to_offset);
+            __m256i count = get_coeff_contexts_kernel_avx2(level);
+            count         = _mm256_add_epi8(count, pos_to_offset);
             _mm256_storeu_si256((__m256i*)coeff_contexts, count);
             pos_to_offset = pos_to_offset_large;
 
@@ -581,7 +573,6 @@ static INLINE void get_4_nz_map_contexts_ver_sse2(const uint8_t* levels, const i
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10);
-    __m128i       count;
     __m128i       level[5];
     int32_t       row = height;
 
@@ -589,8 +580,8 @@ static INLINE void get_4_nz_map_contexts_ver_sse2(const uint8_t* levels, const i
 
     do {
         load_levels_4x4x5_sse2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_sse2(level);
-        count = _mm_add_epi8(count, pos_to_offset);
+        __m128i count = get_coeff_contexts_kernel_sse2(level);
+        count         = _mm_add_epi8(count, pos_to_offset);
         _mm_storeu_si128((__m128i*)coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -623,15 +614,14 @@ static INLINE void get_8_coeff_contexts_ver_avx2(const uint8_t* levels, const in
     __m256i pos_to_offset_large = _mm256_set1_epi8(SIG_COEF_CONTEXTS_2D + 10);
 
     int32_t row = height;
-    __m256i count;
     __m256i level[5];
 
     assert(!(height % 4));
 
     do {
         load_levels_8x4x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset);
         _mm256_storeu_si256((__m256i*)coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -644,7 +634,6 @@ static INLINE void get_16_coeff_contexts_ver_avx2(const uint8_t* levels, const i
                                                   const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
     const int32_t stride = width + TX_PAD_HOR;
     __m256i       pos_to_offset[2];
-    __m256i       count;
     __m256i       level[5];
     int32_t       row = height;
 
@@ -656,8 +645,8 @@ static INLINE void get_16_coeff_contexts_ver_avx2(const uint8_t* levels, const i
 
     do {
         load_levels_16x2x5_avx2(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel_avx2(level);
-        count = _mm256_add_epi8(count, pos_to_offset[0]);
+        __m256i count = get_coeff_contexts_kernel_avx2(level);
+        count         = _mm256_add_epi8(count, pos_to_offset[0]);
         _mm256_storeu_si256((__m256i*)coeff_contexts, count);
         pos_to_offset[0] = pos_to_offset[1];
 
@@ -671,7 +660,6 @@ static INLINE void get_32n_coeff_contexts_ver_avx2(const uint8_t* levels, const 
                                                    const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
     const int32_t stride = width + TX_PAD_HOR;
     __m256i       pos_to_offset[3];
-    __m256i       count;
     __m256i       level[5];
     int32_t       row = height;
 
@@ -686,8 +674,8 @@ static INLINE void get_32n_coeff_contexts_ver_avx2(const uint8_t* levels, const 
 
         do {
             load_levels_32x1x5_avx2(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel_avx2(level);
-            count = _mm256_add_epi8(count, pos_to_offset[0]);
+            __m256i count = get_coeff_contexts_kernel_avx2(level);
+            count         = _mm256_add_epi8(count, pos_to_offset[0]);
             _mm256_storeu_si256((__m256i*)coeff_contexts, count);
             levels += 32;
             coeff_contexts += 32;

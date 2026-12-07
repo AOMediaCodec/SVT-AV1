@@ -1089,7 +1089,6 @@ class CDEFSearchOneDualTest
 
         for (int j = 0; j < nb_strengths; ++j) {
             uint64_t best_mse_ref, best_mse_tst;
-            double time_c, time_o;
             uint64_t start_time_seconds, start_time_useconds;
             uint64_t middle_time_seconds, middle_time_useconds;
             uint64_t finish_time_seconds, finish_time_useconds;
@@ -1121,12 +1120,12 @@ class CDEFSearchOneDualTest
             svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
 
             if (num_loop > 1) {
-                time_c = svt_av1_compute_overall_elapsed_time_ms(
+                double time_c = svt_av1_compute_overall_elapsed_time_ms(
                     start_time_seconds,
                     start_time_useconds,
                     middle_time_seconds,
                     middle_time_useconds);
-                time_o = svt_av1_compute_overall_elapsed_time_ms(
+                double time_o = svt_av1_compute_overall_elapsed_time_ms(
                     middle_time_seconds,
                     middle_time_useconds,
                     finish_time_seconds,

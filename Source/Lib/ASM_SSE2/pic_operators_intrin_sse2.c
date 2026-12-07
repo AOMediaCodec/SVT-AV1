@@ -19,11 +19,10 @@
 void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride, uint16_t* pred, uint32_t pred_stride,
                                           int16_t* residual, uint32_t residual_stride, uint32_t area_width,
                                           uint32_t area_height) {
-    uint32_t x, y;
-    __m128i  residual0, residual1;
+    __m128i residual0, residual1;
 
     if (area_width == 4) {
-        for (y = 0; y < area_height; y += 2) {
+        for (uint32_t y = 0; y < area_height; y += 2) {
             residual0 = _mm_sub_epi16(_mm_loadl_epi64((__m128i*)input), _mm_loadl_epi64((__m128i*)pred));
             residual1 = _mm_sub_epi16(_mm_loadl_epi64((__m128i*)(input + input_stride)),
                                       _mm_loadl_epi64((__m128i*)(pred + pred_stride)));
@@ -36,7 +35,7 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
             residual += residual_stride << 1;
         }
     } else if (area_width == 8) {
-        for (y = 0; y < area_height; y += 2) {
+        for (uint32_t y = 0; y < area_height; y += 2) {
             residual0 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred));
             residual1 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + input_stride)),
                                       _mm_loadu_si128((__m128i*)(pred + pred_stride)));
@@ -49,15 +48,13 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
             residual += residual_stride << 1;
         }
     } else if (area_width == 16) {
-        __m128i residual2, residual3;
-
-        for (y = 0; y < area_height; y += 2) {
+        for (uint32_t y = 0; y < area_height; y += 2) {
             residual0 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred));
             residual1 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + 8)), _mm_loadu_si128((__m128i*)(pred + 8)));
-            residual2 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + input_stride)),
-                                      _mm_loadu_si128((__m128i*)(pred + pred_stride)));
-            residual3 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + input_stride + 8)),
-                                      _mm_loadu_si128((__m128i*)(pred + pred_stride + 8)));
+            __m128i residual2 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + input_stride)),
+                                              _mm_loadu_si128((__m128i*)(pred + pred_stride)));
+            __m128i residual3 = _mm_sub_epi16(_mm_loadu_si128((__m128i*)(input + input_stride + 8)),
+                                              _mm_loadu_si128((__m128i*)(pred + pred_stride + 8)));
 
             _mm_storeu_si128((__m128i*)residual, residual0);
             _mm_storeu_si128((__m128i*)(residual + 8), residual1);
@@ -69,7 +66,7 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
             residual += residual_stride << 1;
         }
     } else if (area_width == 32) {
-        for (y = 0; y < area_height; y += 2) {
+        for (uint32_t y = 0; y < area_height; y += 2) {
             //residual[column_index] = ((int16_t)input[column_index]) - ((int16_t)pred[column_index]);
             _mm_storeu_si128((__m128i*)residual,
                              _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred)));
@@ -102,7 +99,7 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
         }
     } else if (area_width == 64) { // Branch was not tested because the encoder had max txb_size of 32
 
-        for (y = 0; y < area_height; y += 2) {
+        for (uint32_t y = 0; y < area_height; y += 2) {
             //residual[column_index] = ((int16_t)input[column_index]) - ((int16_t)pred[column_index]) 8 indices per _mm_sub_epi16
             _mm_storeu_si128((__m128i*)residual,
                              _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred)));
@@ -166,8 +163,8 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
         residual_stride_diff -= area_width;
 
         if (!(area_width & 7)) {
-            for (x = 0; x < area_height; x += 2) {
-                for (y = 0; y < area_width; y += 8) {
+            for (uint32_t x = 0; x < area_height; x += 2) {
+                for (uint32_t y = 0; y < area_width; y += 8) {
                     _mm_storeu_si128((__m128i*)residual,
                                      _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred)));
                     _mm_storeu_si128((__m128i*)(residual + residual_stride),
@@ -183,8 +180,8 @@ void svt_residual_kernel16bit_sse2_intrin(uint16_t* input, uint32_t input_stride
                 residual = residual + residual_stride_diff;
             }
         } else {
-            for (x = 0; x < area_height; x += 2) {
-                for (y = 0; y < area_width; y += 4) {
+            for (uint32_t x = 0; x < area_height; x += 2) {
+                for (uint32_t y = 0; y < area_width; y += 4) {
                     _mm_storel_epi64((__m128i*)residual,
                                      _mm_sub_epi16(_mm_loadu_si128((__m128i*)input), _mm_loadu_si128((__m128i*)pred)));
                     _mm_storel_epi64((__m128i*)(residual + residual_stride),
