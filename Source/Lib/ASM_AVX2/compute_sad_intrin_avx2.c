@@ -192,8 +192,6 @@ static void sad_loop_kernel_generalized_avx2(
     uint32_t       k;
     const uint8_t *p_ref, *p_src;
     __m128i        s0, s1, s2, s3, s4, s5;
-    __m256i        ss7;
-    __m256i        ss8, ss9, ss10, ss11;
     uint32_t       low_sum = 0xffffff;
     int16_t        x_best = *x_search_center, y_best = *y_search_center;
     uint32_t       leftover = search_area_width & 7;
@@ -207,6 +205,9 @@ static void sad_loop_kernel_generalized_avx2(
 
     for (i = 0; i < search_area_height; i++) {
         for (j = 0; j < search_area_width; j += 8) {
+            __m256i ss9;
+            __m256i ss10;
+            __m256i ss11;
             __m256i ss0;
             __m256i ss1;
             __m256i ss2;
@@ -216,7 +217,7 @@ static void sad_loop_kernel_generalized_avx2(
             p_src       = src;
             p_ref       = ref + j;
             __m256i ss3 = ss4 = ss5 = ss6 = _mm256_setzero_si256();
-            ss8 = ss9 = ss10 = ss11 = _mm256_setzero_si256();
+            __m256i ss8 = ss9 = ss10 = ss11 = _mm256_setzero_si256();
             for (k = 0; k + 2 <= block_height; k += 2) {
                 uint32_t       width_calc = block_width;
                 const uint8_t* temp_src   = p_src;
@@ -381,16 +382,16 @@ static void sad_loop_kernel_generalized_avx2(
                     y_best  = i;
                 } else {
                     __m256i ss12, ss13;
-                    ss0 = _mm256_unpacklo_epi16(ss3, _mm256_setzero_si256());
-                    ss3 = _mm256_unpackhi_epi16(ss3, _mm256_setzero_si256());
-                    ss1 = _mm256_unpacklo_epi16(ss4, _mm256_setzero_si256());
-                    ss4 = _mm256_unpackhi_epi16(ss4, _mm256_setzero_si256());
-                    ss2 = _mm256_unpacklo_epi16(ss5, _mm256_setzero_si256());
-                    ss5 = _mm256_unpackhi_epi16(ss5, _mm256_setzero_si256());
-                    ss7 = _mm256_unpacklo_epi16(ss6, _mm256_setzero_si256());
-                    ss6 = _mm256_unpackhi_epi16(ss6, _mm256_setzero_si256());
-                    ss0 = _mm256_add_epi32(_mm256_add_epi32(ss0, ss1), _mm256_add_epi32(ss2, ss7));
-                    ss3 = _mm256_add_epi32(_mm256_add_epi32(ss3, ss4), _mm256_add_epi32(ss5, ss6));
+                    ss0         = _mm256_unpacklo_epi16(ss3, _mm256_setzero_si256());
+                    ss3         = _mm256_unpackhi_epi16(ss3, _mm256_setzero_si256());
+                    ss1         = _mm256_unpacklo_epi16(ss4, _mm256_setzero_si256());
+                    ss4         = _mm256_unpackhi_epi16(ss4, _mm256_setzero_si256());
+                    ss2         = _mm256_unpacklo_epi16(ss5, _mm256_setzero_si256());
+                    ss5         = _mm256_unpackhi_epi16(ss5, _mm256_setzero_si256());
+                    __m256i ss7 = _mm256_unpacklo_epi16(ss6, _mm256_setzero_si256());
+                    ss6         = _mm256_unpackhi_epi16(ss6, _mm256_setzero_si256());
+                    ss0         = _mm256_add_epi32(_mm256_add_epi32(ss0, ss1), _mm256_add_epi32(ss2, ss7));
+                    ss3         = _mm256_add_epi32(_mm256_add_epi32(ss3, ss4), _mm256_add_epi32(ss5, ss6));
 
                     ss12 = _mm256_unpacklo_epi16(ss8, _mm256_setzero_si256());
                     ss13 = _mm256_unpackhi_epi16(ss8, _mm256_setzero_si256());

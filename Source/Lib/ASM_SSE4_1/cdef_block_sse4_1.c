@@ -128,13 +128,13 @@ void svt_av1_cdef_filter_block_8xn_8_sse4_1(uint8_t* dst, int dstride, const uin
                                             int sec_strength, int dir, int pri_damping, int sec_damping,
                                             int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     int           i;
-    v256          min, large = v256_dup_16(CDEF_VERY_LARGE);
-    const int32_t po1  = svt_aom_eb_cdef_directions[dir][0];
-    const int32_t po2  = svt_aom_eb_cdef_directions[dir][1];
-    const int32_t s1o1 = svt_aom_eb_cdef_directions[(dir + 2)][0];
-    const int32_t s1o2 = svt_aom_eb_cdef_directions[(dir + 2)][1];
-    const int32_t s2o1 = svt_aom_eb_cdef_directions[(dir - 2)][0];
-    const int32_t s2o2 = svt_aom_eb_cdef_directions[(dir - 2)][1];
+    v256          large = v256_dup_16(CDEF_VERY_LARGE);
+    const int32_t po1   = svt_aom_eb_cdef_directions[dir][0];
+    const int32_t po2   = svt_aom_eb_cdef_directions[dir][1];
+    const int32_t s1o1  = svt_aom_eb_cdef_directions[(dir + 2)][0];
+    const int32_t s1o2  = svt_aom_eb_cdef_directions[(dir + 2)][1];
+    const int32_t s2o1  = svt_aom_eb_cdef_directions[(dir - 2)][0];
+    const int32_t s2o2  = svt_aom_eb_cdef_directions[(dir - 2)][1];
 
     const int* pri_taps = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int* sec_taps = svt_aom_eb_cdef_sec_taps[0];
@@ -146,6 +146,7 @@ void svt_av1_cdef_filter_block_8xn_8_sse4_1(uint8_t* dst, int dstride, const uin
         sec_damping = AOMMAX(0, sec_damping - get_msb(sec_strength));
     }
     for (i = 0; i < height; i += (2 * subsampling_factor)) {
+        v256 min;
         v256 sum = v256_zero();
         v256 row = v256_from_v128(_mm_loadu_si128((__m128i*)(in + i * CDEF_BSTRIDE)),
                                   _mm_loadu_si128((__m128i*)(in + (i + subsampling_factor) * CDEF_BSTRIDE)));
@@ -261,13 +262,13 @@ void svt_av1_cdef_filter_block_4xn_8_sse4_1(uint8_t* dst, int dstride, const uin
                                             int sec_strength, int dir, int pri_damping, int sec_damping,
                                             int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     __m128i       p0, p1;
-    v256          min, large = v256_dup_16(CDEF_VERY_LARGE);
-    const int32_t po1  = svt_aom_eb_cdef_directions[dir][0];
-    const int32_t po2  = svt_aom_eb_cdef_directions[dir][1];
-    const int32_t s1o1 = svt_aom_eb_cdef_directions[(dir + 2)][0];
-    const int32_t s1o2 = svt_aom_eb_cdef_directions[(dir + 2)][1];
-    const int32_t s2o1 = svt_aom_eb_cdef_directions[(dir - 2)][0];
-    const int32_t s2o2 = svt_aom_eb_cdef_directions[(dir - 2)][1];
+    v256          large = v256_dup_16(CDEF_VERY_LARGE);
+    const int32_t po1   = svt_aom_eb_cdef_directions[dir][0];
+    const int32_t po2   = svt_aom_eb_cdef_directions[dir][1];
+    const int32_t s1o1  = svt_aom_eb_cdef_directions[(dir + 2)][0];
+    const int32_t s1o2  = svt_aom_eb_cdef_directions[(dir + 2)][1];
+    const int32_t s2o1  = svt_aom_eb_cdef_directions[(dir - 2)][0];
+    const int32_t s2o2  = svt_aom_eb_cdef_directions[(dir - 2)][1];
 
     const int* pri_taps = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int* sec_taps = svt_aom_eb_cdef_sec_taps[(pri_strength >> coeff_shift) & 1];
@@ -280,6 +281,7 @@ void svt_av1_cdef_filter_block_4xn_8_sse4_1(uint8_t* dst, int dstride, const uin
     }
 
     for (uint32_t i = 0; i < height; i += (4 * subsampling_factor)) {
+        v256 min;
         v256 tap;
         v256 sum = v256_zero();
         v256 row = v256_from_v64(_mm_loadl_epi64((__m128i*)(in + i * CDEF_BSTRIDE)),

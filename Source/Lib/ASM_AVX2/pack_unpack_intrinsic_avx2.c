@@ -75,16 +75,14 @@ void svt_enc_msb_un_pack2d_avx2_intrin(uint16_t* in16_bit_buffer, uint32_t in_st
             in16_bit_buffer += 2 * in_stride;
         }
     } else if (width == 16) {
-        __m256i temp_pixel_0_u8;
-
         for (uint32_t y = 0; y < height; y += 2) {
             __m256i in_pixel_0 = _mm256_loadu_si256((__m256i*)in16_bit_buffer);
             __m256i in_pixel_1 = _mm256_loadu_si256((__m256i*)(in16_bit_buffer + in_stride));
 
             if (outn_bit_buffer) {
-                temp_pixel_0_u8 = _mm256_packus_epi16(_mm256_and_si256(in_pixel_0, ymm_3),
-                                                      _mm256_and_si256(in_pixel_1, ymm_3));
-                temp_pixel_0_u8 = _mm256_slli_epi16(_mm256_permute4x64_epi64(temp_pixel_0_u8, 0xd8), 6);
+                __m256i temp_pixel_0_u8 = _mm256_packus_epi16(_mm256_and_si256(in_pixel_0, ymm_3),
+                                                              _mm256_and_si256(in_pixel_1, ymm_3));
+                temp_pixel_0_u8         = _mm256_slli_epi16(_mm256_permute4x64_epi64(temp_pixel_0_u8, 0xd8), 6);
                 _mm_storeu_si128((__m128i*)outn_bit_buffer, _mm256_castsi256_si128(temp_pixel_0_u8));
                 _mm_storeu_si128((__m128i*)(outn_bit_buffer + outn_stride),
                                  _mm256_extracti128_si256(temp_pixel_0_u8, 1));
@@ -251,17 +249,15 @@ void svt_enc_msb_un_pack2d_avx2_intrin(uint16_t* in16_bit_buffer, uint32_t in_st
                 out8_bit_buffer += out8_stride_diff;
             }
         } else if (!(width & 15)) {
-            __m256i temp_pixel_0_u8;
-
             for (uint32_t x = 0; x < height; x += 2) {
                 for (uint32_t y = 0; y < width; y += 16) {
                     __m256i in_pixel_0 = _mm256_loadu_si256((__m256i*)in16_bit_buffer);
                     __m256i in_pixel_1 = _mm256_loadu_si256((__m256i*)(in16_bit_buffer + in_stride));
 
                     if (outn_bit_buffer) {
-                        temp_pixel_0_u8 = _mm256_packus_epi16(_mm256_and_si256(in_pixel_0, ymm_3),
-                                                              _mm256_and_si256(in_pixel_1, ymm_3));
-                        temp_pixel_0_u8 = _mm256_slli_epi16(_mm256_permute4x64_epi64(temp_pixel_0_u8, 0xd8), 6);
+                        __m256i temp_pixel_0_u8 = _mm256_packus_epi16(_mm256_and_si256(in_pixel_0, ymm_3),
+                                                                      _mm256_and_si256(in_pixel_1, ymm_3));
+                        temp_pixel_0_u8         = _mm256_slli_epi16(_mm256_permute4x64_epi64(temp_pixel_0_u8, 0xd8), 6);
                         _mm_storeu_si128((__m128i*)outn_bit_buffer, _mm256_castsi256_si128(temp_pixel_0_u8));
                         _mm_storeu_si128((__m128i*)(outn_bit_buffer + outn_stride),
                                          _mm256_extracti128_si256(temp_pixel_0_u8, 1));

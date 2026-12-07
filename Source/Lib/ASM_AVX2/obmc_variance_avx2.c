@@ -284,11 +284,10 @@ void svt_av1_calc_target_weighted_pred_above_avx2(uint8_t is16bit, MacroBlockD* 
             tmp += ctxt->tmp_stride;
         }
     } else {
-        __m256i m0_avx, m1_avx;
         for (int row = 0; row < ctxt->overlap; ++row) {
-            m0_avx  = _mm256_set1_epi32(mask1d[row]);
-            m1_avx  = _mm256_set1_epi32(AOM_BLEND_A64_MAX_ALPHA - mask1d[row]);
-            int col = 0;
+            __m256i m0_avx = _mm256_set1_epi32(mask1d[row]);
+            __m256i m1_avx = _mm256_set1_epi32(AOM_BLEND_A64_MAX_ALPHA - mask1d[row]);
+            int     col    = 0;
             for (; col <= (nb_mi_width * MI_SIZE) - 16; col += 16) {
                 __m128i tmp_sse1 = _mm_loadu_si128((__m128i*)(tmp + col));
                 __m128i tmp_sse2 = _mm_unpacklo_epi8(tmp_sse1, _mm_setzero_si128());

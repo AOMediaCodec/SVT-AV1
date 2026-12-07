@@ -31,7 +31,6 @@ static inline void calc_ab_fast_internal_common(uint32x4_t s0, uint32x4_t s1, ui
     uint32x4_t q0, q1, q2, q3;
     uint32x4_t p0, p1, p2, p3;
     uint16x4_t d0, d1, d2, d3;
-    int        x, y;
 
     s0 = vmulq_u32(s0, const_n_val);
     s1 = vmulq_u32(s1, const_n_val);
@@ -76,8 +75,8 @@ static inline void calc_ab_fast_internal_common(uint32x4_t s0, uint32x4_t s1, ui
     {
         store_u32_4x4((uint32_t*)src1, buf_stride, p0, p1, p2, p3);
 
-        for (x = 0; x < 4; x++) {
-            for (y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            for (int y = 0; y < 4; y++) {
                 dst_A16[x * buf_stride + y] = svt_aom_eb_x_by_xplus1[src1[x * buf_stride + y]];
             }
         }
@@ -121,7 +120,6 @@ static inline void calc_ab_internal_common(uint32x4_t s0, uint32x4_t s1, uint32x
     uint16x4_t d0, d1, d2, d3, d4, d5, d6, d7;
     uint32x4_t q0, q1, q2, q3, q4, q5, q6, q7;
     uint32x4_t p0, p1, p2, p3, p4, p5, p6, p7;
-    int        x, y;
 
     s0 = vmulq_u32(s0, const_n_val);
     s1 = vmulq_u32(s1, const_n_val);
@@ -208,8 +206,8 @@ static inline void calc_ab_internal_common(uint32x4_t s0, uint32x4_t s1, uint32x
         store_u32_4x4((uint32_t*)src1, buf_stride, p0, p1, p2, p3);
         store_u32_4x4((uint32_t*)src1 + 4, buf_stride, p4, p5, p6, p7);
 
-        for (x = 0; x < 4; x++) {
-            for (y = 0; y < 8; y++) {
+        for (int x = 0; x < 4; x++) {
+            for (int y = 0; y < 8; y++) {
                 dst_A16[x * buf_stride + y] = svt_aom_eb_x_by_xplus1[src1[x * buf_stride + y]];
             }
         }
@@ -305,7 +303,6 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
     int       h, w, count = 0;
     const int dst_stride_2 = (dst_stride << 1);
     const int dst_stride_8 = (dst_stride << 3);
-    int       x;
 
     dst1_16_ptr = dst16;
     dst2_ptr    = dst2;
@@ -314,10 +311,6 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
     {
         int16x8_t t1, t2, t3, t4, t5, t6, t7;
         int16x8_t t8, t9, t10, t11, t12;
-
-        int16x8_t q12345, q56789, q34567, q7891011;
-        int16x8_t q12, q34, q67, q89, q1011;
-        int16x8_t q345, q6789, q789;
 
         int32x4_t r12345, r56789, r34567, r7891011;
 
@@ -336,18 +329,18 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
                 src_ptr += 4 * src_stride;
                 load_s16_8x4(src_ptr, src_stride, &t9, &t10, &t11, &t12);
 
-                q12      = vaddq_s16(t1, t2);
-                q34      = vaddq_s16(t3, t4);
-                q67      = vaddq_s16(t6, t7);
-                q89      = vaddq_s16(t8, t9);
-                q1011    = vaddq_s16(t10, t11);
-                q345     = vaddq_s16(q34, t5);
-                q6789    = vaddq_s16(q67, q89);
-                q789     = vaddq_s16(q89, t7);
-                q12345   = vaddq_s16(q12, q345);
-                q34567   = vaddq_s16(q67, q345);
-                q56789   = vaddq_s16(t5, q6789);
-                q7891011 = vaddq_s16(q789, q1011);
+                int16x8_t q12      = vaddq_s16(t1, t2);
+                int16x8_t q34      = vaddq_s16(t3, t4);
+                int16x8_t q67      = vaddq_s16(t6, t7);
+                int16x8_t q89      = vaddq_s16(t8, t9);
+                int16x8_t q1011    = vaddq_s16(t10, t11);
+                int16x8_t q345     = vaddq_s16(q34, t5);
+                int16x8_t q6789    = vaddq_s16(q67, q89);
+                int16x8_t q789     = vaddq_s16(q89, t7);
+                int16x8_t q12345   = vaddq_s16(q12, q345);
+                int16x8_t q34567   = vaddq_s16(q67, q345);
+                int16x8_t q56789   = vaddq_s16(t5, q6789);
+                int16x8_t q7891011 = vaddq_s16(q789, q1011);
 
                 store_s16_8x4(dst1_16_ptr, dst_stride_2, q12345, q34567, q56789, q7891011);
                 dst1_16_ptr += dst_stride_8;
@@ -396,14 +389,14 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
 
         // memset needed for row pixels as 2nd stage of boxsum filter uses
         // first 2 rows of dst16, dst2 buffer which is not filled in first stage.
-        for (x = 0; x < 2; x++) {
+        for (int x = 0; x < 2; x++) {
             memset(dst16 + x * dst_stride, 0, (width + 4) * sizeof(*dst16));
             memset(dst2 + x * dst_stride, 0, (width + 4) * sizeof(*dst2));
         }
 
         // memset needed for extra columns as 2nd stage of boxsum filter uses
         // last 2 columns of dst16, dst2 buffer which is not filled in first stage.
-        for (x = 2; x < height + 2; x++) {
+        for (int x = 2; x < height + 2; x++) {
             int dst_offset = x * dst_stride + width + 2;
             memset(dst16 + dst_offset, 0, 3 * sizeof(*dst16));
             memset(dst2 + dst_offset, 0, 3 * sizeof(*dst2));
@@ -414,23 +407,17 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
         int16x4_t s1, s2, s3, s4, s5, s6, s7, s8;
         int32x4_t d1, d2, d3, d4, d5, d6, d7, d8;
         int32x4_t q12345, q34567, q23456, q45678;
-        int32x4_t q23, q45, q67;
-        int32x4_t q2345, q4567;
 
         int32x4_t r12345, r34567, r23456, r45678;
-        int32x4_t r23, r45, r67;
-        int32x4_t r2345, r4567;
 
-        int32_t *src2_ptr, *dst1_32_ptr;
-        int16_t* src1_ptr;
         count = 0;
         h     = height;
         do {
-            dst1_32_ptr = dst32 + count * dst_stride_8 + (dst_stride_2);
-            dst2_ptr    = dst2 + count * dst_stride_8 + (dst_stride_2);
-            src1_ptr    = dst16 + count * dst_stride_8 + (dst_stride_2);
-            src2_ptr    = dst2 + count * dst_stride_8 + (dst_stride_2);
-            w           = width;
+            int32_t* dst1_32_ptr = dst32 + count * dst_stride_8 + (dst_stride_2);
+            dst2_ptr             = dst2 + count * dst_stride_8 + (dst_stride_2);
+            int16_t* src1_ptr    = dst16 + count * dst_stride_8 + (dst_stride_2);
+            int32_t* src2_ptr    = dst2 + count * dst_stride_8 + (dst_stride_2);
+            w                    = width;
 
             dst1_32_ptr += 2;
             dst2_ptr += 2;
@@ -445,15 +432,15 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
                 transpose_s16_4x4d(&s5, &s6, &s7, &s8);
                 load_s32_4x4(src2_ptr, dst_stride_2, &d5, &d6, &d7, &d8);
                 transpose_s32_4x4(&d5, &d6, &d7, &d8);
-                q23    = vaddl_s16(s2, s3);
-                q45    = vaddl_s16(s4, s5);
-                q67    = vaddl_s16(s6, s7);
-                q2345  = vaddq_s32(q23, q45);
-                q4567  = vaddq_s32(q45, q67);
-                q12345 = vaddq_s32(vmovl_s16(s1), q2345);
-                q23456 = vaddq_s32(q2345, vmovl_s16(s6));
-                q34567 = vaddq_s32(q4567, vmovl_s16(s3));
-                q45678 = vaddq_s32(q4567, vmovl_s16(s8));
+                int32x4_t q23   = vaddl_s16(s2, s3);
+                int32x4_t q45   = vaddl_s16(s4, s5);
+                int32x4_t q67   = vaddl_s16(s6, s7);
+                int32x4_t q2345 = vaddq_s32(q23, q45);
+                int32x4_t q4567 = vaddq_s32(q45, q67);
+                q12345          = vaddq_s32(vmovl_s16(s1), q2345);
+                q23456          = vaddq_s32(q2345, vmovl_s16(s6));
+                q34567          = vaddq_s32(q4567, vmovl_s16(s3));
+                q45678          = vaddq_s32(q4567, vmovl_s16(s8));
 
                 transpose_s32_4x4(&q12345, &q23456, &q34567, &q45678);
                 store_s32_4x4(dst1_32_ptr, dst_stride_2, q12345, q23456, q34567, q45678);
@@ -463,15 +450,15 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
                 s3 = s7;
                 s4 = s8;
 
-                r23    = vaddq_s32(d2, d3);
-                r45    = vaddq_s32(d4, d5);
-                r67    = vaddq_s32(d6, d7);
-                r2345  = vaddq_s32(r23, r45);
-                r4567  = vaddq_s32(r45, r67);
-                r12345 = vaddq_s32(d1, r2345);
-                r23456 = vaddq_s32(r2345, d6);
-                r34567 = vaddq_s32(r4567, d3);
-                r45678 = vaddq_s32(r4567, d8);
+                int32x4_t r23   = vaddq_s32(d2, d3);
+                int32x4_t r45   = vaddq_s32(d4, d5);
+                int32x4_t r67   = vaddq_s32(d6, d7);
+                int32x4_t r2345 = vaddq_s32(r23, r45);
+                int32x4_t r4567 = vaddq_s32(r45, r67);
+                r12345          = vaddq_s32(d1, r2345);
+                r23456          = vaddq_s32(r2345, d6);
+                r34567          = vaddq_s32(r4567, d3);
+                r45678          = vaddq_s32(r4567, d8);
 
                 transpose_s32_4x4(&r12345, &r23456, &r34567, &r45678);
                 store_s32_4x4(dst2_ptr, dst_stride_2, r12345, r23456, r34567, r45678);
@@ -491,35 +478,36 @@ static inline void boxsum2(int16_t* src, const int src_stride, int16_t* dst16, i
 static inline void calc_ab_internal_lbd(int32_t* A, uint16_t* A16, uint16_t* B16, int32_t* B, const int buf_stride,
                                         const int width, const int height, const int r, const int s, const int ht_inc) {
     int32_t *        src1, *dst2, count = 0;
-    uint16_t *       dst_A16, *src2;
     const uint32_t   n                    = (2 * r + 1) * (2 * r + 1);
     const uint32x4_t const_n_val          = vdupq_n_u32(n);
     const uint16x8_t sgrproj_sgr          = vdupq_n_u16(SGRPROJ_SGR);
     const uint16x4_t one_by_n_minus_1_vec = vdup_n_u16(svt_aom_eb_one_by_x[n - 1]);
     const uint32x4_t const_val            = vdupq_n_u32(255);
 
-    uint16x8_t s16_0, s16_1, s16_2, s16_3, s16_4, s16_5, s16_6, s16_7;
-
     uint32x4_t s0, s1, s2, s3, s4, s5, s6, s7;
 
     const uint32x4_t s_vec = vdupq_n_u32(s);
-    int              w, h = height;
+    int              h     = height;
 
     do {
-        dst_A16 = A16 + (count << 2) * buf_stride;
-        src1    = A + (count << 2) * buf_stride;
-        src2    = B16 + (count << 2) * buf_stride;
-        dst2    = B + (count << 2) * buf_stride;
-        w       = width;
+        uint16_t* dst_A16 = A16 + (count << 2) * buf_stride;
+        src1              = A + (count << 2) * buf_stride;
+        uint16_t* src2    = B16 + (count << 2) * buf_stride;
+        dst2              = B + (count << 2) * buf_stride;
+        int w             = width;
         do {
+            uint16x8_t s16_0;
+            uint16x8_t s16_1;
+            uint16x8_t s16_2;
+            uint16x8_t s16_3;
             load_u32_4x4((uint32_t*)src1, buf_stride, &s0, &s1, &s2, &s3);
             load_u32_4x4((uint32_t*)src1 + 4, buf_stride, &s4, &s5, &s6, &s7);
             load_u16_8x4(src2, buf_stride, &s16_0, &s16_1, &s16_2, &s16_3);
 
-            s16_4 = s16_0;
-            s16_5 = s16_1;
-            s16_6 = s16_2;
-            s16_7 = s16_3;
+            uint16x8_t s16_4 = s16_0;
+            uint16x8_t s16_5 = s16_1;
+            uint16x8_t s16_6 = s16_2;
+            uint16x8_t s16_7 = s16_3;
 
             calc_ab_internal_common(s0,
                                     s1,
@@ -562,7 +550,6 @@ static inline void calc_ab_internal_hbd(int32_t* A, uint16_t* A16, uint16_t* B16
                                         const int width, const int height, const int bit_depth, const int r,
                                         const int s, const int ht_inc) {
     int32_t *        src1, *dst2, count = 0;
-    uint16_t *       dst_A16, *src2;
     const uint32_t   n                    = (2 * r + 1) * (2 * r + 1);
     const int16x8_t  bd_min_2_vec         = vdupq_n_s16(-(bit_depth - 8));
     const int32x4_t  bd_min_1_vec         = vdupq_n_s32(-((bit_depth - 8) << 1));
@@ -573,36 +560,34 @@ static inline void calc_ab_internal_hbd(int32_t* A, uint16_t* A16, uint16_t* B16
 
     int32x4_t  sr0, sr1, sr2, sr3, sr4, sr5, sr6, sr7;
     uint16x8_t s16_0, s16_1, s16_2, s16_3;
-    uint16x8_t s16_4, s16_5, s16_6, s16_7;
-    uint32x4_t s0, s1, s2, s3, s4, s5, s6, s7;
 
     const uint32x4_t s_vec = vdupq_n_u32(s);
-    int              w, h = height;
+    int              h     = height;
 
     do {
-        src1    = A + (count << 2) * buf_stride;
-        src2    = B16 + (count << 2) * buf_stride;
-        dst2    = B + (count << 2) * buf_stride;
-        dst_A16 = A16 + (count << 2) * buf_stride;
-        w       = width;
+        src1              = A + (count << 2) * buf_stride;
+        uint16_t* src2    = B16 + (count << 2) * buf_stride;
+        dst2              = B + (count << 2) * buf_stride;
+        uint16_t* dst_A16 = A16 + (count << 2) * buf_stride;
+        int       w       = width;
         do {
             load_s32_4x4(src1, buf_stride, &sr0, &sr1, &sr2, &sr3);
             load_s32_4x4(src1 + 4, buf_stride, &sr4, &sr5, &sr6, &sr7);
             load_u16_8x4(src2, buf_stride, &s16_0, &s16_1, &s16_2, &s16_3);
 
-            s0 = vrshlq_u32(vreinterpretq_u32_s32(sr0), bd_min_1_vec);
-            s1 = vrshlq_u32(vreinterpretq_u32_s32(sr1), bd_min_1_vec);
-            s2 = vrshlq_u32(vreinterpretq_u32_s32(sr2), bd_min_1_vec);
-            s3 = vrshlq_u32(vreinterpretq_u32_s32(sr3), bd_min_1_vec);
-            s4 = vrshlq_u32(vreinterpretq_u32_s32(sr4), bd_min_1_vec);
-            s5 = vrshlq_u32(vreinterpretq_u32_s32(sr5), bd_min_1_vec);
-            s6 = vrshlq_u32(vreinterpretq_u32_s32(sr6), bd_min_1_vec);
-            s7 = vrshlq_u32(vreinterpretq_u32_s32(sr7), bd_min_1_vec);
+            uint32x4_t s0 = vrshlq_u32(vreinterpretq_u32_s32(sr0), bd_min_1_vec);
+            uint32x4_t s1 = vrshlq_u32(vreinterpretq_u32_s32(sr1), bd_min_1_vec);
+            uint32x4_t s2 = vrshlq_u32(vreinterpretq_u32_s32(sr2), bd_min_1_vec);
+            uint32x4_t s3 = vrshlq_u32(vreinterpretq_u32_s32(sr3), bd_min_1_vec);
+            uint32x4_t s4 = vrshlq_u32(vreinterpretq_u32_s32(sr4), bd_min_1_vec);
+            uint32x4_t s5 = vrshlq_u32(vreinterpretq_u32_s32(sr5), bd_min_1_vec);
+            uint32x4_t s6 = vrshlq_u32(vreinterpretq_u32_s32(sr6), bd_min_1_vec);
+            uint32x4_t s7 = vrshlq_u32(vreinterpretq_u32_s32(sr7), bd_min_1_vec);
 
-            s16_4 = vrshlq_u16(s16_0, bd_min_2_vec);
-            s16_5 = vrshlq_u16(s16_1, bd_min_2_vec);
-            s16_6 = vrshlq_u16(s16_2, bd_min_2_vec);
-            s16_7 = vrshlq_u16(s16_3, bd_min_2_vec);
+            uint16x8_t s16_4 = vrshlq_u16(s16_0, bd_min_2_vec);
+            uint16x8_t s16_5 = vrshlq_u16(s16_1, bd_min_2_vec);
+            uint16x8_t s16_6 = vrshlq_u16(s16_2, bd_min_2_vec);
+            uint16x8_t s16_7 = vrshlq_u16(s16_3, bd_min_2_vec);
 
             calc_ab_internal_common(s0,
                                     s1,
@@ -645,36 +630,34 @@ static inline void calc_ab_fast_internal_lbd(int32_t* A, uint16_t* A16, int32_t*
                                              const int width, const int height, const int r, const int s,
                                              const int ht_inc) {
     int32_t *        src1, *src2, count = 0;
-    uint16_t*        dst_A16;
     const uint32_t   n                    = (2 * r + 1) * (2 * r + 1);
     const uint32x4_t const_n_val          = vdupq_n_u32(n);
     const uint16x4_t sgrproj_sgr          = vdup_n_u16(SGRPROJ_SGR);
     const uint32x4_t one_by_n_minus_1_vec = vdupq_n_u32(svt_aom_eb_one_by_x[n - 1]);
     const uint32x4_t const_val            = vdupq_n_u32(255);
 
-    int32x4_t  sr0, sr1, sr2, sr3, sr4, sr5, sr6, sr7;
-    uint32x4_t s0, s1, s2, s3, s4, s5, s6, s7;
+    int32x4_t sr0, sr1, sr2, sr3, sr4, sr5, sr6, sr7;
 
     const uint32x4_t s_vec = vdupq_n_u32(s);
-    int              w, h = height;
+    int              h     = height;
 
     do {
-        src1    = A + (count << 2) * buf_stride;
-        src2    = B + (count << 2) * buf_stride;
-        dst_A16 = A16 + (count << 2) * buf_stride;
-        w       = width;
+        src1              = A + (count << 2) * buf_stride;
+        src2              = B + (count << 2) * buf_stride;
+        uint16_t* dst_A16 = A16 + (count << 2) * buf_stride;
+        int       w       = width;
         do {
             load_s32_4x4(src1, buf_stride, &sr0, &sr1, &sr2, &sr3);
             load_s32_4x4(src2, buf_stride, &sr4, &sr5, &sr6, &sr7);
 
-            s0 = vreinterpretq_u32_s32(sr0);
-            s1 = vreinterpretq_u32_s32(sr1);
-            s2 = vreinterpretq_u32_s32(sr2);
-            s3 = vreinterpretq_u32_s32(sr3);
-            s4 = vreinterpretq_u32_s32(sr4);
-            s5 = vreinterpretq_u32_s32(sr5);
-            s6 = vreinterpretq_u32_s32(sr6);
-            s7 = vreinterpretq_u32_s32(sr7);
+            uint32x4_t s0 = vreinterpretq_u32_s32(sr0);
+            uint32x4_t s1 = vreinterpretq_u32_s32(sr1);
+            uint32x4_t s2 = vreinterpretq_u32_s32(sr2);
+            uint32x4_t s3 = vreinterpretq_u32_s32(sr3);
+            uint32x4_t s4 = vreinterpretq_u32_s32(sr4);
+            uint32x4_t s5 = vreinterpretq_u32_s32(sr5);
+            uint32x4_t s6 = vreinterpretq_u32_s32(sr6);
+            uint32x4_t s7 = vreinterpretq_u32_s32(sr7);
 
             calc_ab_fast_internal_common(s0,
                                          s1,
@@ -712,7 +695,6 @@ static inline void calc_ab_fast_internal_hbd(int32_t* A, uint16_t* A16, int32_t*
                                              const int width, const int height, const int bit_depth, const int r,
                                              const int s, const int ht_inc) {
     int32_t *        src1, *src2, count = 0;
-    uint16_t*        dst_A16;
     const uint32_t   n                    = (2 * r + 1) * (2 * r + 1);
     const int32x4_t  bd_min_2_vec         = vdupq_n_s32(-(bit_depth - 8));
     const int32x4_t  bd_min_1_vec         = vdupq_n_s32(-((bit_depth - 8) << 1));
@@ -721,29 +703,28 @@ static inline void calc_ab_fast_internal_hbd(int32_t* A, uint16_t* A16, int32_t*
     const uint32x4_t one_by_n_minus_1_vec = vdupq_n_u32(svt_aom_eb_one_by_x[n - 1]);
     const uint32x4_t const_val            = vdupq_n_u32(255);
 
-    int32x4_t  sr0, sr1, sr2, sr3, sr4, sr5, sr6, sr7;
-    uint32x4_t s0, s1, s2, s3, s4, s5, s6, s7;
+    int32x4_t sr0, sr1, sr2, sr3, sr4, sr5, sr6, sr7;
 
     const uint32x4_t s_vec = vdupq_n_u32(s);
-    int              w, h = height;
+    int              h     = height;
 
     do {
-        src1    = A + (count << 2) * buf_stride;
-        src2    = B + (count << 2) * buf_stride;
-        dst_A16 = A16 + (count << 2) * buf_stride;
-        w       = width;
+        src1              = A + (count << 2) * buf_stride;
+        src2              = B + (count << 2) * buf_stride;
+        uint16_t* dst_A16 = A16 + (count << 2) * buf_stride;
+        int       w       = width;
         do {
             load_s32_4x4(src1, buf_stride, &sr0, &sr1, &sr2, &sr3);
             load_s32_4x4(src2, buf_stride, &sr4, &sr5, &sr6, &sr7);
 
-            s0 = vrshlq_u32(vreinterpretq_u32_s32(sr0), bd_min_1_vec);
-            s1 = vrshlq_u32(vreinterpretq_u32_s32(sr1), bd_min_1_vec);
-            s2 = vrshlq_u32(vreinterpretq_u32_s32(sr2), bd_min_1_vec);
-            s3 = vrshlq_u32(vreinterpretq_u32_s32(sr3), bd_min_1_vec);
-            s4 = vrshlq_u32(vreinterpretq_u32_s32(sr4), bd_min_2_vec);
-            s5 = vrshlq_u32(vreinterpretq_u32_s32(sr5), bd_min_2_vec);
-            s6 = vrshlq_u32(vreinterpretq_u32_s32(sr6), bd_min_2_vec);
-            s7 = vrshlq_u32(vreinterpretq_u32_s32(sr7), bd_min_2_vec);
+            uint32x4_t s0 = vrshlq_u32(vreinterpretq_u32_s32(sr0), bd_min_1_vec);
+            uint32x4_t s1 = vrshlq_u32(vreinterpretq_u32_s32(sr1), bd_min_1_vec);
+            uint32x4_t s2 = vrshlq_u32(vreinterpretq_u32_s32(sr2), bd_min_1_vec);
+            uint32x4_t s3 = vrshlq_u32(vreinterpretq_u32_s32(sr3), bd_min_1_vec);
+            uint32x4_t s4 = vrshlq_u32(vreinterpretq_u32_s32(sr4), bd_min_2_vec);
+            uint32x4_t s5 = vrshlq_u32(vreinterpretq_u32_s32(sr5), bd_min_2_vec);
+            uint32x4_t s6 = vrshlq_u32(vreinterpretq_u32_s32(sr6), bd_min_2_vec);
+            uint32x4_t s7 = vrshlq_u32(vreinterpretq_u32_s32(sr7), bd_min_2_vec);
 
             calc_ab_fast_internal_common(s0,
                                          s1,
@@ -782,48 +763,41 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
     assert(width > 2 * SGRPROJ_BORDER_HORZ);
     assert(height > 2 * SGRPROJ_BORDER_VERT);
 
-    int16_t*  src_ptr;
     int32_t*  dst2_ptr;
     uint16_t* dst1_ptr;
     int       h, w, count = 0;
-    int       x;
 
     w = width;
     {
         int16x8_t s1, s2, s3, s4, s5, s6, s7, s8;
-        int16x8_t q23, q34, q56, q234, q345, q456, q567;
-        int32x4_t r23, r56, r345, r456, r567, r78, r678;
-        int32x4_t r4_low, r4_high, r34_low, r34_high, r234_low, r234_high;
-        int32x4_t r2, r3, r5, r6, r7, r8;
-        int16x8_t q678, q78;
 
         do {
-            dst1_ptr = dst1 + (count << 3);
-            dst2_ptr = dst2 + (count << 3);
-            src_ptr  = src + (count << 3);
-            h        = height;
+            dst1_ptr         = dst1 + (count << 3);
+            dst2_ptr         = dst2 + (count << 3);
+            int16_t* src_ptr = src + (count << 3);
+            h                = height;
 
             load_s16_8x4(src_ptr, src_stride, &s1, &s2, &s3, &s4);
             src_ptr += 4 * src_stride;
 
-            q23  = vaddq_s16(s2, s3);
-            q234 = vaddq_s16(q23, s4);
-            q34  = vaddq_s16(s3, s4);
+            int16x8_t q23  = vaddq_s16(s2, s3);
+            int16x8_t q234 = vaddq_s16(q23, s4);
+            int16x8_t q34  = vaddq_s16(s3, s4);
             dst1_ptr += (dst_stride << 1);
 
-            r2       = vmull_s16(vget_low_s16(s2), vget_low_s16(s2));
-            r3       = vmull_s16(vget_low_s16(s3), vget_low_s16(s3));
-            r4_low   = vmull_s16(vget_low_s16(s4), vget_low_s16(s4));
-            r23      = vaddq_s32(r2, r3);
-            r234_low = vaddq_s32(r23, r4_low);
-            r34_low  = vaddq_s32(r3, r4_low);
+            int32x4_t r2       = vmull_s16(vget_low_s16(s2), vget_low_s16(s2));
+            int32x4_t r3       = vmull_s16(vget_low_s16(s3), vget_low_s16(s3));
+            int32x4_t r4_low   = vmull_s16(vget_low_s16(s4), vget_low_s16(s4));
+            int32x4_t r23      = vaddq_s32(r2, r3);
+            int32x4_t r234_low = vaddq_s32(r23, r4_low);
+            int32x4_t r34_low  = vaddq_s32(r3, r4_low);
 
-            r2        = vmull_s16(vget_high_s16(s2), vget_high_s16(s2));
-            r3        = vmull_s16(vget_high_s16(s3), vget_high_s16(s3));
-            r4_high   = vmull_s16(vget_high_s16(s4), vget_high_s16(s4));
-            r23       = vaddq_s32(r2, r3);
-            r234_high = vaddq_s32(r23, r4_high);
-            r34_high  = vaddq_s32(r3, r4_high);
+            r2                  = vmull_s16(vget_high_s16(s2), vget_high_s16(s2));
+            r3                  = vmull_s16(vget_high_s16(s3), vget_high_s16(s3));
+            int32x4_t r4_high   = vmull_s16(vget_high_s16(s4), vget_high_s16(s4));
+            r23                 = vaddq_s32(r2, r3);
+            int32x4_t r234_high = vaddq_s32(r23, r4_high);
+            int32x4_t r34_high  = vaddq_s32(r3, r4_high);
 
             dst2_ptr += (dst_stride << 1);
 
@@ -831,12 +805,12 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
                 load_s16_8x4(src_ptr, src_stride, &s5, &s6, &s7, &s8);
                 src_ptr += 4 * src_stride;
 
-                q345 = vaddq_s16(s5, q34);
-                q56  = vaddq_s16(s5, s6);
-                q456 = vaddq_s16(s4, q56);
-                q567 = vaddq_s16(s7, q56);
-                q78  = vaddq_s16(s7, s8);
-                q678 = vaddq_s16(s6, q78);
+                int16x8_t q345 = vaddq_s16(s5, q34);
+                int16x8_t q56  = vaddq_s16(s5, s6);
+                int16x8_t q456 = vaddq_s16(s4, q56);
+                int16x8_t q567 = vaddq_s16(s7, q56);
+                int16x8_t q78  = vaddq_s16(s7, s8);
+                int16x8_t q678 = vaddq_s16(s6, q78);
 
                 store_s16_8x4((int16_t*)dst1_ptr, dst_stride, q234, q345, q456, q567);
                 dst1_ptr += (dst_stride << 2);
@@ -845,17 +819,17 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
                 q34  = q78;
                 q234 = q678;
 
-                r5 = vmull_s16(vget_low_s16(s5), vget_low_s16(s5));
-                r6 = vmull_s16(vget_low_s16(s6), vget_low_s16(s6));
-                r7 = vmull_s16(vget_low_s16(s7), vget_low_s16(s7));
-                r8 = vmull_s16(vget_low_s16(s8), vget_low_s16(s8));
+                int32x4_t r5 = vmull_s16(vget_low_s16(s5), vget_low_s16(s5));
+                int32x4_t r6 = vmull_s16(vget_low_s16(s6), vget_low_s16(s6));
+                int32x4_t r7 = vmull_s16(vget_low_s16(s7), vget_low_s16(s7));
+                int32x4_t r8 = vmull_s16(vget_low_s16(s8), vget_low_s16(s8));
 
-                r345 = vaddq_s32(r5, r34_low);
-                r56  = vaddq_s32(r5, r6);
-                r456 = vaddq_s32(r4_low, r56);
-                r567 = vaddq_s32(r7, r56);
-                r78  = vaddq_s32(r7, r8);
-                r678 = vaddq_s32(r6, r78);
+                int32x4_t r345 = vaddq_s32(r5, r34_low);
+                int32x4_t r56  = vaddq_s32(r5, r6);
+                int32x4_t r456 = vaddq_s32(r4_low, r56);
+                int32x4_t r567 = vaddq_s32(r7, r56);
+                int32x4_t r78  = vaddq_s32(r7, r8);
+                int32x4_t r678 = vaddq_s32(r6, r78);
                 store_s32_4x4(dst2_ptr, dst_stride, r234_low, r345, r456, r567);
 
                 r4_low   = r8;
@@ -888,14 +862,14 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
 
         // memset needed for row pixels as 2nd stage of boxsum filter uses
         // first 2 rows of dst1, dst2 buffer which is not filled in first stage.
-        for (x = 0; x < 2; x++) {
+        for (int x = 0; x < 2; x++) {
             memset(dst1 + x * dst_stride, 0, (width + 4) * sizeof(*dst1));
             memset(dst2 + x * dst_stride, 0, (width + 4) * sizeof(*dst2));
         }
 
         // memset needed for extra columns as 2nd stage of boxsum filter uses
         // last 2 columns of dst1, dst2 buffer which is not filled in first stage.
-        for (x = 2; x < height + 2; x++) {
+        for (int x = 2; x < height + 2; x++) {
             int dst_offset = x * dst_stride + width + 2;
             memset(dst1 + dst_offset, 0, 3 * sizeof(*dst1));
             memset(dst2 + dst_offset, 0, 3 * sizeof(*dst2));
@@ -904,22 +878,21 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
 
     {
         int16x4_t d1, d2, d3, d4, d5, d6, d7, d8;
-        int16x4_t q23, q34, q56, q234, q345, q456, q567;
-        int32x4_t r23, r56, r234, r345, r456, r567, r34, r78, r678;
-        int32x4_t r1, r2, r3, r4, r5, r6, r7, r8;
-        int16x4_t q678, q78;
+        int32x4_t r5, r6, r7, r8;
 
-        int32_t*  src2_ptr;
-        uint16_t* src1_ptr;
         count = 0;
         h     = height;
         w     = width;
         do {
-            dst1_ptr = dst1 + (count << 2) * dst_stride;
-            dst2_ptr = dst2 + (count << 2) * dst_stride;
-            src1_ptr = dst1 + (count << 2) * dst_stride;
-            src2_ptr = dst2 + (count << 2) * dst_stride;
-            w        = width;
+            int32x4_t r1;
+            int32x4_t r2;
+            int32x4_t r3;
+            int32x4_t r4;
+            dst1_ptr           = dst1 + (count << 2) * dst_stride;
+            dst2_ptr           = dst2 + (count << 2) * dst_stride;
+            uint16_t* src1_ptr = dst1 + (count << 2) * dst_stride;
+            int32_t*  src2_ptr = dst2 + (count << 2) * dst_stride;
+            w                  = width;
 
             load_s16_4x4((int16_t*)src1_ptr, dst_stride, &d1, &d2, &d3, &d4);
             transpose_s16_4x4d(&d1, &d2, &d3, &d4);
@@ -928,13 +901,13 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
             src1_ptr += 4;
             src2_ptr += 4;
 
-            q23  = vadd_s16(d2, d3);
-            q234 = vadd_s16(q23, d4);
-            q34  = vadd_s16(d3, d4);
+            int16x4_t q23  = vadd_s16(d2, d3);
+            int16x4_t q234 = vadd_s16(q23, d4);
+            int16x4_t q34  = vadd_s16(d3, d4);
             dst1_ptr += 2;
-            r23  = vaddq_s32(r2, r3);
-            r234 = vaddq_s32(r23, r4);
-            r34  = vaddq_s32(r3, r4);
+            int32x4_t r23  = vaddq_s32(r2, r3);
+            int32x4_t r234 = vaddq_s32(r23, r4);
+            int32x4_t r34  = vaddq_s32(r3, r4);
             dst2_ptr += 2;
 
             do {
@@ -945,12 +918,12 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
                 src1_ptr += 4;
                 src2_ptr += 4;
 
-                q345 = vadd_s16(d5, q34);
-                q56  = vadd_s16(d5, d6);
-                q456 = vadd_s16(d4, q56);
-                q567 = vadd_s16(d7, q56);
-                q78  = vadd_s16(d7, d8);
-                q678 = vadd_s16(d6, q78);
+                int16x4_t q345 = vadd_s16(d5, q34);
+                int16x4_t q56  = vadd_s16(d5, d6);
+                int16x4_t q456 = vadd_s16(d4, q56);
+                int16x4_t q567 = vadd_s16(d7, q56);
+                int16x4_t q78  = vadd_s16(d7, d8);
+                int16x4_t q678 = vadd_s16(d6, q78);
                 transpose_s16_4x4d(&q234, &q345, &q456, &q567);
                 store_s16_4x4((int16_t*)dst1_ptr, dst_stride, q234, q345, q456, q567);
                 dst1_ptr += 4;
@@ -959,12 +932,12 @@ static inline void boxsum1(int16_t* src, const int src_stride, uint16_t* dst1, i
                 q34  = q78;
                 q234 = q678;
 
-                r345 = vaddq_s32(r5, r34);
-                r56  = vaddq_s32(r5, r6);
-                r456 = vaddq_s32(r4, r56);
-                r567 = vaddq_s32(r7, r56);
-                r78  = vaddq_s32(r7, r8);
-                r678 = vaddq_s32(r6, r78);
+                int32x4_t r345 = vaddq_s32(r5, r34);
+                int32x4_t r56  = vaddq_s32(r5, r6);
+                int32x4_t r456 = vaddq_s32(r4, r56);
+                int32x4_t r567 = vaddq_s32(r7, r56);
+                int32x4_t r78  = vaddq_s32(r7, r8);
+                int32x4_t r678 = vaddq_s32(r6, r78);
                 transpose_s32_4x4(&r234, &r345, &r456, &r567);
                 store_s32_4x4(dst2_ptr, dst_stride, r234, r345, r456, r567);
                 dst2_ptr += 4;
@@ -1116,7 +1089,7 @@ static void final_filter_fast_internal(uint16_t* A, int32_t* B, const int buf_st
     uint16_t* A_tmp;
     int16_t*  src_ptr;
     int32x4_t a_res0, a_res1, b_res0, b_res1;
-    int       w, h, count = 0;
+    int       h, count = 0;
     assert(SGRPROJ_SGR_BITS == 8);
     assert(SGRPROJ_RST_BITS == 4);
 
@@ -1130,7 +1103,7 @@ static void final_filter_fast_internal(uint16_t* A, int32_t* B, const int buf_st
         B_tmp   = (B + count * buf_stride);
         src_ptr = (src + count * src_stride);
         dst_ptr = (dst + count * dst_stride);
-        w       = width;
+        int w   = width;
         if (!(count & 1)) {
             do {
                 s0 = vld1q_s16(src_ptr);
@@ -1187,33 +1160,30 @@ static void final_filter_fast_internal(uint16_t* A, int32_t* B, const int buf_st
 
 static void final_filter_internal(uint16_t* A, int32_t* B, const int buf_stride, int16_t* src, const int src_stride,
                                   int32_t* dst, const int dst_stride, const int width, const int height) {
-    int16x8_t s0;
-    int32_t * B_tmp, *dst_ptr;
-    uint16_t* A_tmp;
-    int16_t*  src_ptr;
-    int32x4_t a_res0, a_res1, b_res0, b_res1;
-    int       w, h, count = 0;
+    int h, count = 0;
 
     assert(SGRPROJ_SGR_BITS == 8);
     assert(SGRPROJ_RST_BITS == 4);
     h = height;
 
     do {
-        A_tmp   = (A + count * buf_stride);
-        B_tmp   = (B + count * buf_stride);
-        src_ptr = (src + count * src_stride);
-        dst_ptr = (dst + count * dst_stride);
-        w       = width;
+        uint16_t* A_tmp   = (A + count * buf_stride);
+        int32_t*  B_tmp   = (B + count * buf_stride);
+        int16_t*  src_ptr = (src + count * src_stride);
+        int32_t*  dst_ptr = (dst + count * dst_stride);
+        int       w       = width;
         do {
-            s0 = vld1q_s16(src_ptr);
+            int32x4_t a_res0;
+            int32x4_t a_res1;
+            int16x8_t s0 = vld1q_s16(src_ptr);
             cross_sum_inp_u16(A_tmp, buf_stride, &a_res0, &a_res1);
             a_res0 = vmulq_s32(vmovl_s16(vget_low_s16(s0)), a_res0);
             a_res1 = vmulq_s32(vmovl_s16(vget_high_s16(s0)), a_res1);
 
-            b_res0 = cross_sum_inp_s32(B_tmp, buf_stride);
-            b_res1 = cross_sum_inp_s32(B_tmp + 4, buf_stride);
-            a_res0 = vaddq_s32(a_res0, b_res0);
-            a_res1 = vaddq_s32(a_res1, b_res1);
+            int32x4_t b_res0 = cross_sum_inp_s32(B_tmp, buf_stride);
+            int32x4_t b_res1 = cross_sum_inp_s32(B_tmp + 4, buf_stride);
+            a_res0           = vaddq_s32(a_res0, b_res0);
+            a_res1           = vaddq_s32(a_res1, b_res1);
 
             a_res0 = vrshrq_n_s32(a_res0, SGRPROJ_SGR_BITS + NB_EVEN - SGRPROJ_RST_BITS);
             a_res1 = vrshrq_n_s32(a_res1, SGRPROJ_SGR_BITS + NB_EVEN - SGRPROJ_RST_BITS);
@@ -1371,23 +1341,22 @@ static inline void src_convert_u8_to_u16(const uint8_t* src, const int src_strid
                                          const int width, const int height) {
     const uint8_t* src_ptr;
     uint16_t*      dst_ptr;
-    int            h, w, count = 0;
+    int            h, count = 0;
     int            x, y;
 
-    uint8x8_t  t1, t2, t3, t4;
-    uint16x8_t s1, s2, s3, s4;
+    uint8x8_t t1, t2, t3, t4;
     h = height;
     do {
         src_ptr = src + (count << 2) * src_stride;
         dst_ptr = dst + (count << 2) * dst_stride;
-        w       = width;
+        int w   = width;
         if (w >= 7) {
             do {
                 load_u8_8x4(src_ptr, src_stride, &t1, &t2, &t3, &t4);
-                s1 = vmovl_u8(t1);
-                s2 = vmovl_u8(t2);
-                s3 = vmovl_u8(t3);
-                s4 = vmovl_u8(t4);
+                uint16x8_t s1 = vmovl_u8(t1);
+                uint16x8_t s2 = vmovl_u8(t2);
+                uint16x8_t s3 = vmovl_u8(t3);
+                uint16x8_t s4 = vmovl_u8(t4);
                 store_u16_8x4(dst_ptr, dst_stride, s1, s2, s3, s4);
 
                 src_ptr += 8;
@@ -1425,7 +1394,7 @@ static inline void src_convert_hbd_copy(const uint16_t* src, int src_stride, uin
                                         int width, int height) {
     const uint16_t* src_ptr;
     uint16_t*       dst_ptr;
-    int             h, w, count = 0;
+    int             h, count = 0;
     uint16x8_t      s1, s2, s3, s4;
     int             x, y;
 
@@ -1433,7 +1402,7 @@ static inline void src_convert_hbd_copy(const uint16_t* src, int src_stride, uin
     do {
         src_ptr = src + (count << 2) * src_stride;
         dst_ptr = dst + (count << 2) * dst_stride;
-        w       = width;
+        int w   = width;
         do {
             load_u16_8x4(src_ptr, src_stride, &s1, &s2, &s3, &s4);
             store_u16_8x4(dst_ptr, dst_stride, s1, s2, s3, s4);
@@ -1588,10 +1557,8 @@ void svt_aom_apply_selfguided_restoration_neon(const uint8_t* dat, int32_t width
 
     {
         int16_t*  src_ptr;
-        uint8_t*  dst_ptr;
         uint16_t* dst16 = CONVERT_TO_SHORTPTR(dst);
-        uint16_t* dst16_ptr;
-        int       count = 0, rc = 0;
+        int       rc    = 0;
 
         const int32x4_t  xq0_vec = vdupq_n_s32(xq[0]);
         const int32x4_t  xq1_vec = vdupq_n_s32(xq[1]);
@@ -1600,10 +1567,10 @@ void svt_aom_apply_selfguided_restoration_neon(const uint8_t* dat, int32_t width
         src_ptr                  = (int16_t*)dgd16;
 
         do {
-            count                = 0;
-            const int32_t offset = rc * dst_stride;
-            dst_ptr              = dst + offset;
-            dst16_ptr            = dst16 + offset;
+            int           count     = 0;
+            const int32_t offset    = rc * dst_stride;
+            uint8_t*      dst_ptr   = dst + offset;
+            uint16_t*     dst16_ptr = dst16 + offset;
 
             do {
                 const int16x4x2_t s0 = vld1_s16_x2(src_ptr + count);

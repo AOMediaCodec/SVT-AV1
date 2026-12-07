@@ -245,9 +245,7 @@ static inline void svt_sad_loop_kernel16xh_neon(uint8_t* src, uint32_t src_strid
                                                 int16_t* y_search_center, uint32_t src_stride_raw,
                                                 uint8_t skip_search_line, int16_t search_area_width,
                                                 int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     int y_search_start = 0;
     int y_search_step  = 1;
@@ -262,13 +260,13 @@ static inline void svt_sad_loop_kernel16xh_neon(uint8_t* src, uint32_t src_strid
     for (y_search_index = y_search_start; y_search_index < search_area_height; y_search_index += y_search_step) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad16xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad16xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad16xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad16xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;
@@ -279,20 +277,18 @@ static inline void svt_sad_loop_kernel24xh_neon(uint8_t* src, uint32_t src_strid
                                                 uint32_t block_height, uint64_t* best_sad, int16_t* x_search_center,
                                                 int16_t* y_search_center, uint32_t src_stride_raw,
                                                 int16_t search_area_width, int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad24xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad24xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad24xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad24xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;
@@ -303,20 +299,18 @@ static inline void svt_sad_loop_kernel32xh_neon(uint8_t* src, uint32_t src_strid
                                                 uint32_t block_height, uint64_t* best_sad, int16_t* x_search_center,
                                                 int16_t* y_search_center, uint32_t src_stride_raw,
                                                 int16_t search_area_width, int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad32xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad32xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad32xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad32xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;
@@ -327,20 +321,18 @@ static inline void svt_sad_loop_kernel48xh_neon(uint8_t* src, uint32_t src_strid
                                                 uint32_t block_height, uint64_t* best_sad, int16_t* x_search_center,
                                                 int16_t* y_search_center, uint32_t src_stride_raw,
                                                 int16_t search_area_width, int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad48xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad48xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad48xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad48xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;
@@ -351,20 +343,18 @@ static inline void svt_sad_loop_kernel64xh_neon(uint8_t* src, uint32_t src_strid
                                                 uint32_t block_height, uint64_t* best_sad, int16_t* x_search_center,
                                                 int16_t* y_search_center, uint32_t src_stride_raw,
                                                 int16_t search_area_width, int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad64xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad64xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad64xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad64xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;
@@ -375,20 +365,18 @@ static inline void svt_sad_loop_kernel128xh_neon(uint8_t* src, uint32_t src_stri
                                                  uint32_t block_height, uint64_t* best_sad, int16_t* x_search_center,
                                                  int16_t* y_search_center, uint32_t src_stride_raw,
                                                  int16_t search_area_width, int16_t search_area_height) {
-    int16_t    x_search_index, y_search_index;
-    uint32x4_t sad4;
-    uint64_t   temp_sad;
+    int16_t x_search_index, y_search_index;
 
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         for (x_search_index = 0; x_search_index <= search_area_width - 4; x_search_index += 4) {
             /* Get the SAD of 4 search spaces aligned along the width and store it in 'sad4'. */
-            sad4 = sad128xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint32x4_t sad4 = sad128xhx4d_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad_u32(sad4, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
 
         for (; x_search_index < search_area_width; x_search_index++) {
             /* Get the SAD of 1 search spaces aligned along the width and store it in 'temp_sad'. */
-            temp_sad = sad128xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
+            uint64_t temp_sad = sad128xh_neon(src, src_stride, ref + x_search_index, ref_stride, block_height);
             update_best_sad(temp_sad, best_sad, x_search_center, y_search_center, x_search_index, y_search_index);
         }
         ref += src_stride_raw;

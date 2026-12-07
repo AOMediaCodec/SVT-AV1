@@ -693,10 +693,8 @@ void svt_compressed_packmsb_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, u
 void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8_t* inn_bit_buffer,
                              uint16_t* out16_bit_buffer, uint32_t inn_stride, uint32_t out_stride, uint32_t width,
                              uint32_t height) {
-    uint32_t count_width, count_height;
-
     if (width == 4) {
-        for (count_height = 0; count_height < height; count_height += 2) {
+        for (uint32_t count_height = 0; count_height < height; count_height += 2) {
             vst1_u16(out16_bit_buffer,
                      vshr_n_u16(vreinterpret_u16_u8(vzip1_u8(load_unaligned_u8_4x1(inn_bit_buffer),
                                                              load_unaligned_u8_4x1(in8_bit_buffer))),
@@ -711,7 +709,7 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
             inn_bit_buffer += (inn_stride << 1);
         }
     } else if (width == 8) {
-        for (count_height = 0; count_height < height; count_height += 2) {
+        for (uint32_t count_height = 0; count_height < height; count_height += 2) {
             vst1q_u16(
                 out16_bit_buffer,
                 vshrq_n_u16(vreinterpretq_u16_u8(vzip1q_u8(
@@ -732,7 +730,7 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
             inn_bit_buffer += (inn_stride << 1);
         }
     } else if (width == 16) {
-        for (count_height = 0; count_height < height; count_height += 2) {
+        for (uint32_t count_height = 0; count_height < height; count_height += 2) {
             const uint8x16_t inn_bit_buffer_lo = vld1q_u8(inn_bit_buffer);
             const uint8x16_t inn_bit_buffer_hi = vld1q_u8(inn_bit_buffer + inn_stride);
             const uint8x16_t in_8bit_buffer_lo = vld1q_u8(in8_bit_buffer);
@@ -757,7 +755,7 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
             out16_bit_buffer += (out_stride << 1);
         }
     } else if (width == 32) {
-        for (count_height = 0; count_height < height; count_height += 2) {
+        for (uint32_t count_height = 0; count_height < height; count_height += 2) {
             const uint8x16_t inn_bit_buffer_1 = vld1q_u8(inn_bit_buffer);
             const uint8x16_t inn_bit_buffer_2 = vld1q_u8(inn_bit_buffer + 16);
             const uint8x16_t inn_bit_buffer_3 = vld1q_u8(inn_bit_buffer + inn_stride);
@@ -799,7 +797,7 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
             out16_bit_buffer += (out_stride << 1);
         }
     } else if (width == 64) {
-        for (count_height = 0; count_height < height; ++count_height) {
+        for (uint32_t count_height = 0; count_height < height; ++count_height) {
             const uint8x16_t inn_bit_buffer_1 = vld1q_u8(inn_bit_buffer);
             const uint8x16_t inn_bit_buffer_2 = vld1q_u8(inn_bit_buffer + 16);
             const uint8x16_t inn_bit_buffer_3 = vld1q_u8(inn_bit_buffer + 32);
@@ -846,8 +844,8 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
         uint32_t out_stride_diff  = (out_stride << 1) - width;
 
         if (!(width & 7)) {
-            for (count_height = 0; count_height < height; count_height += 2) {
-                for (count_width = 0; count_width < width; count_width += 8) {
+            for (uint32_t count_height = 0; count_height < height; count_height += 2) {
+                for (uint32_t count_width = 0; count_width < width; count_width += 8) {
                     vst1q_u16(
                         out16_bit_buffer,
                         vshrq_n_u16(
@@ -874,8 +872,8 @@ void svt_enc_msb_pack2d_neon(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8
                 out16_bit_buffer += out_stride_diff;
             }
         } else {
-            for (count_height = 0; count_height < height; count_height += 2) {
-                for (count_width = 0; count_width < width; count_width += 4) {
+            for (uint32_t count_height = 0; count_height < height; count_height += 2) {
+                for (uint32_t count_width = 0; count_width < width; count_width += 4) {
                     vst1_u16(out16_bit_buffer,
                              vshr_n_u16(vreinterpret_u16_u8(vzip1_u8(load_unaligned_u8_4x1(inn_bit_buffer),
                                                                      load_unaligned_u8_4x1(in8_bit_buffer))),
