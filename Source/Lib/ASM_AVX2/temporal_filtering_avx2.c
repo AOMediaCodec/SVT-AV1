@@ -65,15 +65,14 @@ static uint32_t calculate_squared_errors_sum_no_div_avx2(const uint8_t* s, int s
     unsigned int i, j;
 
     __m256i sum = _mm256_setzero_si256();
-    __m256i s_16, p_16, dif;
 
     for (i = 0; i < h; i++) {
         for (j = 0; j < w; j += 16) {
-            s_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(s + i * s_stride + j)));
-            p_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(p + i * p_stride + j)));
+            __m256i s_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(s + i * s_stride + j)));
+            __m256i p_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(p + i * p_stride + j)));
 
-            dif = _mm256_sub_epi16(s_16, p_16);
-            sum = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
+            __m256i dif = _mm256_sub_epi16(s_16, p_16);
+            sum         = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
         }
     }
     __m128i sum_128 = _mm_add_epi32(_mm256_castsi256_si128(sum), _mm256_extracti128_si256(sum, 0x1));
@@ -89,14 +88,13 @@ static void calculate_squared_errors_sum_2x8xh_no_div_avx2(const uint8_t* s, int
     unsigned int i;
 
     __m256i sum = _mm256_setzero_si256();
-    __m256i s_16, p_16, dif;
 
     for (i = 0; i < h; i++) {
-        s_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(s + i * s_stride)));
-        p_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(p + i * p_stride)));
+        __m256i s_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(s + i * s_stride)));
+        __m256i p_16 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(p + i * p_stride)));
 
-        dif = _mm256_sub_epi16(s_16, p_16);
-        sum = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
+        __m256i dif = _mm256_sub_epi16(s_16, p_16);
+        sum         = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
     }
     sum = _mm256_hadd_epi32(sum, sum);
     sum = _mm256_hadd_epi32(sum, sum);
@@ -112,15 +110,14 @@ static uint32_t calculate_squared_errors_sum_no_div_highbd_avx2(const uint16_t* 
     unsigned int i, j;
 
     __m256i sum = _mm256_setzero_si256();
-    __m256i s_16, p_16, dif;
 
     for (i = 0; i < h; i++) {
         for (j = 0; j < w; j += 16) {
-            s_16 = _mm256_loadu_si256((const __m256i*)(s + i * s_stride + j));
-            p_16 = _mm256_loadu_si256((const __m256i*)(p + i * p_stride + j));
+            __m256i s_16 = _mm256_loadu_si256((const __m256i*)(s + i * s_stride + j));
+            __m256i p_16 = _mm256_loadu_si256((const __m256i*)(p + i * p_stride + j));
 
-            dif = _mm256_sub_epi16(s_16, p_16);
-            sum = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
+            __m256i dif = _mm256_sub_epi16(s_16, p_16);
+            sum         = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
         }
     }
     __m128i sum_128 = _mm_add_epi32(_mm256_castsi256_si128(sum), _mm256_extracti128_si256(sum, 0x1));
@@ -137,14 +134,13 @@ static void calculate_squared_errors_sum_2x8xh_no_div_highbd_avx2(const uint16_t
     unsigned int i;
 
     __m256i sum = _mm256_setzero_si256();
-    __m256i s_16, p_16, dif;
 
     for (i = 0; i < h; i++) {
-        s_16 = _mm256_loadu_si256((const __m256i*)(s + i * s_stride));
-        p_16 = _mm256_loadu_si256((const __m256i*)(p + i * p_stride));
+        __m256i s_16 = _mm256_loadu_si256((const __m256i*)(s + i * s_stride));
+        __m256i p_16 = _mm256_loadu_si256((const __m256i*)(p + i * p_stride));
 
-        dif = _mm256_sub_epi16(s_16, p_16);
-        sum = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
+        __m256i dif = _mm256_sub_epi16(s_16, p_16);
+        sum         = _mm256_add_epi32(sum, _mm256_madd_epi16(dif, dif));
     }
     sum = _mm256_hadd_epi32(sum, sum);
     sum = _mm256_hadd_epi32(sum, sum);
@@ -156,7 +152,7 @@ static void calculate_squared_errors_sum_2x8xh_no_div_highbd_avx2(const uint16_t
 static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_avx2(
     MeContext* me_ctx, const uint8_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t  idx_32x32 = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     uint32_t block_error_fp8[4];
@@ -188,7 +184,7 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_avx2
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -247,7 +243,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_partial_avx2(
     MeContext* me_ctx, const uint8_t* y_src, int y_src_stride, const uint8_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t  idx_32x32               = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     uint32_t distance_threshold_fp16 = AOMMAX((me_ctx->tf_mv_dist_th << 16) / 10, 1 << 16);
@@ -341,7 +337,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_partial_avx2(
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -414,7 +410,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_avx2(
 static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_partial_avx2(
     MeContext* me_ctx, const uint16_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor, uint32_t encoder_bit_depth) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t idx_32x32 = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     (void)encoder_bit_depth;
@@ -448,7 +444,7 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_partial_
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -509,7 +505,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_avx2(
     MeContext* me_ctx, const uint16_t* y_src, int y_src_stride, const uint16_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma, uint32_t encoder_bit_depth) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t  idx_32x32               = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     int      shift_factor            = ((encoder_bit_depth - 8) * 2);
@@ -611,7 +607,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_avx2(
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));

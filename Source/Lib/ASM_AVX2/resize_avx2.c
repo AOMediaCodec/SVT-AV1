@@ -255,17 +255,17 @@ static INLINE void highbd_interpolate_core_w8_end_part_avx2(const uint16_t* cons
     __m256i src[8];
 
     for (int j = 0; j < steps; ++j) {
-        int            int_pel   = y >> RS_SCALE_SUBPEL_BITS;
-        int            sub_pel   = (y >> RS_SCALE_EXTRA_BITS) & RS_SUBPEL_MASK; // 0~63
-        const int16_t* filter_c  = &interp_filters[sub_pel * SUBPEL_TAPS];
-        int            in_offset = int_pel - SUBPEL_TAPS / 2 + 1;
+        int            int_pel  = y >> RS_SCALE_SUBPEL_BITS;
+        int            sub_pel  = (y >> RS_SCALE_EXTRA_BITS) & RS_SUBPEL_MASK; // 0~63
+        const int16_t* filter_c = &interp_filters[sub_pel * SUBPEL_TAPS];
         if (int_pel - SUBPEL_TAPS / 2 + 1 + 8 > in_length) {
             int blend_length = int_pel - SUBPEL_TAPS / 2 + 1 + 8 - in_length;
             mm256_blend_load_hi(&input[int_pel - SUBPEL_TAPS / 2 + 1], blend_length, &src[j]);
         } else {
-            const uint16_t* in_ptr  = &input[in_offset];
-            __m128i         src_128 = _mm_lddqu_si128((const __m128i*)in_ptr);
-            src[j]                  = _mm256_cvtepu16_epi32(src_128);
+            int             in_offset = int_pel - SUBPEL_TAPS / 2 + 1;
+            const uint16_t* in_ptr    = &input[in_offset];
+            __m128i         src_128   = _mm_lddqu_si128((const __m128i*)in_ptr);
+            src[j]                    = _mm256_cvtepu16_epi32(src_128);
         }
         __m128i filter_128 = _mm_lddqu_si128((const __m128i*)filter_c);
         filter[j]          = _mm256_cvtepi16_epi32(filter_128);

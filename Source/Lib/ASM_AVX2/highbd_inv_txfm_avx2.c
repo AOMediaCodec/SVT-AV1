@@ -93,12 +93,11 @@ static void addsub_avx2(const __m256i in0, const __m256i in1, __m256i* out0, __m
 
 static void highbd_clamp_epi32_avx2(const __m256i* in, __m256i* out, const __m256i* clamp_lo, const __m256i* clamp_hi,
                                     int32_t size) {
-    __m256i a0, a1;
     for (int32_t i = 0; i < size; i += 4) {
-        a0     = _mm256_max_epi32(in[i], *clamp_lo);
-        out[i] = _mm256_min_epi32(a0, *clamp_hi);
+        __m256i a0 = _mm256_max_epi32(in[i], *clamp_lo);
+        out[i]     = _mm256_min_epi32(a0, *clamp_hi);
 
-        a1         = _mm256_max_epi32(in[i + 1], *clamp_lo);
+        __m256i a1 = _mm256_max_epi32(in[i + 1], *clamp_lo);
         out[i + 1] = _mm256_min_epi32(a1, *clamp_hi);
 
         a0         = _mm256_max_epi32(in[i + 2], *clamp_lo);
@@ -454,14 +453,13 @@ static INLINE __m256i highbd_get_recon_8x8_avx2(const __m256i pred, __m256i res,
 
 static INLINE void highbd_write_buffer_8xn_avx2(__m256i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                                 int32_t stride_w, int32_t flipud, int32_t height, const int32_t bd) {
-    int32_t       j = flipud ? (height - 1) : 0;
-    __m128i       temp;
+    int32_t       j    = flipud ? (height - 1) : 0;
     const int32_t step = flipud ? -1 : 1;
     for (int32_t i = 0; i < height; ++i, j += step) {
-        temp       = _mm_loadu_si128((__m128i const*)(output_r + i * stride_r));
-        __m256i v  = _mm256_cvtepi16_epi32(temp);
-        __m256i u  = highbd_get_recon_8x8_avx2(v, in[j], bd);
-        __m128i u1 = _mm256_castsi256_si128(u);
+        __m128i temp = _mm_loadu_si128((__m128i const*)(output_r + i * stride_r));
+        __m256i v    = _mm256_cvtepi16_epi32(temp);
+        __m256i u    = highbd_get_recon_8x8_avx2(v, in[j], bd);
+        __m128i u1   = _mm256_castsi256_si128(u);
         _mm_storeu_si128((__m128i*)(output_w + i * stride_w), u1);
     }
 }
@@ -902,7 +900,6 @@ static void load_buffer_8x8(const int32_t* coeff, __m256i* in) {
 
 static INLINE void write_buffer_8x8(__m256i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                     int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd) {
-    __m256i       u0, x0, x1, v0, v1;
     const __m256i zero = _mm256_setzero_si256();
     int32_t       i    = 0;
     int32_t       step = 1;
@@ -913,16 +910,18 @@ static INLINE void write_buffer_8x8(__m256i* in, uint16_t* output_r, int32_t str
     }
 
     while (i < 8 && i > -1) {
-        u0 = _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_loadu_si128((__m128i*)(output_r))),
-                                     _mm_loadu_si128((__m128i*)(output_r + stride_r)),
-                                     1);
+        __m256i v0;
+        __m256i v1;
+        __m256i u0 = _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_loadu_si128((__m128i*)(output_r))),
+                                             _mm_loadu_si128((__m128i*)(output_r + stride_r)),
+                                             1);
 
         // Swap 64bits from ABCD to ACBD
         u0 = _mm256_permute4x64_epi64(u0, 0xD8);
 
         // Unpack and Swap 128bits from ACBD to ABCD
-        x0 = _mm256_unpacklo_epi16(u0, zero);
-        x1 = _mm256_unpackhi_epi16(u0, zero);
+        __m256i x0 = _mm256_unpacklo_epi16(u0, zero);
+        __m256i x1 = _mm256_unpackhi_epi16(u0, zero);
 
         if (fliplr) {
             v0 = _mm256_permute4x64_epi64(in[i], 0x1B);
@@ -1233,7 +1232,6 @@ static void load_buffer_16x16(const int32_t* coeff, __m256i* in) {
 
 static INLINE void write_buffer_16x16(__m256i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                       int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd) {
-    __m256i       u0, x0, x1, v0, v1;
     const __m256i zero = _mm256_setzero_si256();
     int32_t       i    = 0;
 
@@ -1245,10 +1243,12 @@ static INLINE void write_buffer_16x16(__m256i* in, uint16_t* output_r, int32_t s
     }
 
     while (i < 32) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i v0;
+        __m256i v1;
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
 
-        x0 = _mm256_unpacklo_epi16(u0, zero);
-        x1 = _mm256_unpackhi_epi16(u0, zero);
+        __m256i x0 = _mm256_unpacklo_epi16(u0, zero);
+        __m256i x1 = _mm256_unpackhi_epi16(u0, zero);
 
         if (fliplr) {
             v0 = _mm256_permute2f128_si256(in[i], in[i + 1], 0x13);
@@ -1277,34 +1277,29 @@ static INLINE void write_buffer_16x16(__m256i* in, uint16_t* output_r, int32_t s
 
 static INLINE void write_buffer_16x16_new(__m256i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                           int32_t stride_w, int32_t bd) {
-    __m128i u0_a, u0_b;
-    __m256i u1_a, u1_b;
-    __m256i v0_a, v0_b;
-    __m128i p, q, r, s;
-
     int32_t i = 0;
 
     while (i < 32) {
-        u0_a = _mm_loadu_si128((const __m128i*)output_r);
-        u0_b = _mm_loadu_si128((const __m128i*)(output_r + 8));
+        __m128i u0_a = _mm_loadu_si128((const __m128i*)output_r);
+        __m128i u0_b = _mm_loadu_si128((const __m128i*)(output_r + 8));
 
-        u1_a = _mm256_cvtepu16_epi32(u0_a);
-        u1_b = _mm256_cvtepu16_epi32(u0_b);
-        v0_a = in[i];
-        v0_b = in[i + 1];
+        __m256i u1_a = _mm256_cvtepu16_epi32(u0_a);
+        __m256i u1_b = _mm256_cvtepu16_epi32(u0_b);
+        __m256i v0_a = in[i];
+        __m256i v0_b = in[i + 1];
 
         v0_a = _mm256_add_epi32(v0_a, u1_a);
         v0_b = _mm256_add_epi32(v0_b, u1_b);
 
-        p    = _mm256_castsi256_si128(v0_a);
-        q    = _mm256_extracti128_si256(v0_a, 0x1);
-        r    = _mm256_castsi256_si128(v0_b);
-        s    = _mm256_extracti128_si256(v0_b, 0x1);
-        p    = _mm_packus_epi32(p, q);
-        r    = _mm_packus_epi32(r, s);
-        u1_a = _mm256_castsi128_si256(p);
-        u1_a = _mm256_insertf128_si256(u1_a, r, 0x1);
-        u1_a = highbd_clamp_epi16_avx2(u1_a, bd);
+        __m128i p = _mm256_castsi256_si128(v0_a);
+        __m128i q = _mm256_extracti128_si256(v0_a, 0x1);
+        __m128i r = _mm256_castsi256_si128(v0_b);
+        __m128i s = _mm256_extracti128_si256(v0_b, 0x1);
+        p         = _mm_packus_epi32(p, q);
+        r         = _mm_packus_epi32(r, s);
+        u1_a      = _mm256_castsi128_si256(p);
+        u1_a      = _mm256_insertf128_si256(u1_a, r, 0x1);
+        u1_a      = highbd_clamp_epi16_avx2(u1_a, bd);
         _mm256_storeu_si256((__m256i*)output_w, u1_a);
 
         output_r += stride_r;
@@ -1836,25 +1831,24 @@ static INLINE void round_shift_32x32(__m256i* in, int32_t shift) {
 
 static void write_buffer_32x32(__m256i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w, int32_t stride_w,
                                int32_t fliplr, int32_t flipud, int32_t bd) {
-    __m256i       u0, u1, x0, x1, x2, x3, v0, v1, v2, v3;
     const __m256i zero = _mm256_setzero_si256();
     int32_t       i    = 0;
     (void)fliplr;
     (void)flipud;
 
     while (i < 128) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
-        u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
 
-        x0 = _mm256_unpacklo_epi16(u0, zero);
-        x1 = _mm256_unpackhi_epi16(u0, zero);
-        x2 = _mm256_unpacklo_epi16(u1, zero);
-        x3 = _mm256_unpackhi_epi16(u1, zero);
+        __m256i x0 = _mm256_unpacklo_epi16(u0, zero);
+        __m256i x1 = _mm256_unpackhi_epi16(u0, zero);
+        __m256i x2 = _mm256_unpacklo_epi16(u1, zero);
+        __m256i x3 = _mm256_unpackhi_epi16(u1, zero);
 
-        v0 = _mm256_permute2f128_si256(in[i], in[i + 1], 0x20);
-        v1 = _mm256_permute2f128_si256(in[i], in[i + 1], 0x31);
-        v2 = _mm256_permute2f128_si256(in[i + 2], in[i + 3], 0x20);
-        v3 = _mm256_permute2f128_si256(in[i + 2], in[i + 3], 0x31);
+        __m256i v0 = _mm256_permute2f128_si256(in[i], in[i + 1], 0x20);
+        __m256i v1 = _mm256_permute2f128_si256(in[i], in[i + 1], 0x31);
+        __m256i v2 = _mm256_permute2f128_si256(in[i + 2], in[i + 3], 0x20);
+        __m256i v3 = _mm256_permute2f128_si256(in[i + 2], in[i + 3], 0x31);
 
         v0 = _mm256_add_epi32(v0, x0);
         v1 = _mm256_add_epi32(v1, x1);
@@ -2677,10 +2671,9 @@ static void shift_avx2(const __m256i* in, __m256i* out, const __m256i* clamp_lo,
                        int32_t size) {
     __m256i offset    = _mm256_set1_epi32((1 << shift) >> 1);
     __m128i shift_vec = _mm_cvtsi32_si128(shift);
-    __m256i a0, a1;
     for (int32_t i = 0; i < size; i += 4) {
-        a0         = _mm256_add_epi32(in[i], offset);
-        a1         = _mm256_add_epi32(in[i + 1], offset);
+        __m256i a0 = _mm256_add_epi32(in[i], offset);
+        __m256i a1 = _mm256_add_epi32(in[i + 1], offset);
         a0         = _mm256_sra_epi32(a0, shift_vec);
         a1         = _mm256_sra_epi32(a1, shift_vec);
         a0         = _mm256_max_epi32(a0, *clamp_lo);
@@ -2800,7 +2793,7 @@ static void idct16_low8_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_
     const int32_t  log_range = AOMMAX(16, bd + (do_cols ? 6 : 8));
     const __m256i  clamp_lo  = _mm256_set1_epi32(-(1 << (log_range - 1)));
     const __m256i  clamp_hi  = _mm256_set1_epi32((1 << (log_range - 1)) - 1);
-    __m256i        u[16], x, y;
+    __m256i        u[16];
 
     {
         // stage 0
@@ -2839,10 +2832,10 @@ static void idct16_low8_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_
         addsub_avx2(u[15], u[14], &u[15], &u[14], &clamp_lo, &clamp_hi);
 
         // stage 4
-        x    = _mm256_mullo_epi32(u[0], cospi32);
-        u[0] = _mm256_add_epi32(x, rnding);
-        u[0] = _mm256_srai_epi32(u[0], bit);
-        u[1] = u[0];
+        __m256i x = _mm256_mullo_epi32(u[0], cospi32);
+        u[0]      = _mm256_add_epi32(x, rnding);
+        u[0]      = _mm256_srai_epi32(u[0], bit);
+        u[1]      = u[0];
 
         u[3] = half_btf_0_avx2(&cospi16, &u[2], &rnding, bit);
         u[2] = half_btf_0_avx2(&cospi48, &u[2], &rnding, bit);
@@ -2850,12 +2843,12 @@ static void idct16_low8_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_
         addsub_avx2(u[4], u[5], &u[4], &u[5], &clamp_lo, &clamp_hi);
         addsub_avx2(u[7], u[6], &u[7], &u[6], &clamp_lo, &clamp_hi);
 
-        x     = half_btf_avx2(&cospim16, &u[9], &cospi48, &u[14], &rnding, bit);
-        u[14] = half_btf_avx2(&cospi48, &u[9], &cospi16, &u[14], &rnding, bit);
-        u[9]  = x;
-        y     = half_btf_avx2(&cospim48, &u[10], &cospim16, &u[13], &rnding, bit);
-        u[13] = half_btf_avx2(&cospim16, &u[10], &cospi48, &u[13], &rnding, bit);
-        u[10] = y;
+        x         = half_btf_avx2(&cospim16, &u[9], &cospi48, &u[14], &rnding, bit);
+        u[14]     = half_btf_avx2(&cospi48, &u[9], &cospi16, &u[14], &rnding, bit);
+        u[9]      = x;
+        __m256i y = half_btf_avx2(&cospim48, &u[10], &cospim16, &u[13], &rnding, bit);
+        u[13]     = half_btf_avx2(&cospim16, &u[10], &cospi48, &u[13], &rnding, bit);
+        u[10]     = y;
 
         // stage 5
         addsub_avx2(u[0], u[3], &u[0], &u[3], &clamp_lo, &clamp_hi);
@@ -2950,7 +2943,7 @@ static void idct16_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_cols,
     const int32_t  log_range = AOMMAX(16, bd + (do_cols ? 6 : 8));
     const __m256i  clamp_lo  = _mm256_set1_epi32(-(1 << (log_range - 1)));
     const __m256i  clamp_hi  = _mm256_set1_epi32((1 << (log_range - 1)) - 1);
-    __m256i        u[16], v[16], x, y;
+    __m256i        u[16], v[16];
 
     {
         // stage 0
@@ -3006,11 +2999,11 @@ static void idct16_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_cols,
         addsub_avx2(v[15], v[14], &u[15], &u[14], &clamp_lo, &clamp_hi);
 
         // stage 4
-        x    = _mm256_mullo_epi32(u[0], cospi32);
-        y    = _mm256_mullo_epi32(u[1], cospi32);
-        v[0] = _mm256_add_epi32(x, y);
-        v[0] = _mm256_add_epi32(v[0], rnding);
-        v[0] = _mm256_srai_epi32(v[0], bit);
+        __m256i x = _mm256_mullo_epi32(u[0], cospi32);
+        __m256i y = _mm256_mullo_epi32(u[1], cospi32);
+        v[0]      = _mm256_add_epi32(x, y);
+        v[0]      = _mm256_add_epi32(v[0], rnding);
+        v[0]      = _mm256_srai_epi32(v[0], bit);
 
         v[1] = _mm256_sub_epi32(x, y);
         v[1] = _mm256_add_epi32(v[1], rnding);
@@ -3112,16 +3105,16 @@ static void iadst16_low1_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do
     const __m256i  cospi32 = _mm256_set1_epi32(cospi[32]);
     const __m256i  rnding  = _mm256_set1_epi32(1 << (bit - 1));
     const __m256i  zero    = _mm256_setzero_si256();
-    __m256i        v[16], x, y, temp1, temp2;
+    __m256i        v[16];
 
     // Calculate the column 0, 1, 2, 3
     {
         // stage 0
         // stage 1
         // stage 2
-        x    = _mm256_mullo_epi32(in[0], cospi62);
-        v[0] = _mm256_add_epi32(x, rnding);
-        v[0] = _mm256_srai_epi32(v[0], bit);
+        __m256i x = _mm256_mullo_epi32(in[0], cospi62);
+        v[0]      = _mm256_add_epi32(x, rnding);
+        v[0]      = _mm256_srai_epi32(v[0], bit);
 
         x    = _mm256_mullo_epi32(in[0], cospi2);
         v[1] = _mm256_sub_epi32(zero, x);
@@ -3133,19 +3126,19 @@ static void iadst16_low1_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do
         v[9] = v[1];
 
         // stage 4
-        temp1 = _mm256_mullo_epi32(v[8], cospi8);
-        x     = _mm256_mullo_epi32(v[9], cospi56);
-        temp1 = _mm256_add_epi32(temp1, x);
-        temp1 = _mm256_add_epi32(temp1, rnding);
-        temp1 = _mm256_srai_epi32(temp1, bit);
+        __m256i temp1 = _mm256_mullo_epi32(v[8], cospi8);
+        x             = _mm256_mullo_epi32(v[9], cospi56);
+        temp1         = _mm256_add_epi32(temp1, x);
+        temp1         = _mm256_add_epi32(temp1, rnding);
+        temp1         = _mm256_srai_epi32(temp1, bit);
 
-        temp2 = _mm256_mullo_epi32(v[8], cospi56);
-        x     = _mm256_mullo_epi32(v[9], cospi8);
-        temp2 = _mm256_sub_epi32(temp2, x);
-        temp2 = _mm256_add_epi32(temp2, rnding);
-        temp2 = _mm256_srai_epi32(temp2, bit);
-        v[8]  = temp1;
-        v[9]  = temp2;
+        __m256i temp2 = _mm256_mullo_epi32(v[8], cospi56);
+        x             = _mm256_mullo_epi32(v[9], cospi8);
+        temp2         = _mm256_sub_epi32(temp2, x);
+        temp2         = _mm256_add_epi32(temp2, rnding);
+        temp2         = _mm256_srai_epi32(temp2, bit);
+        v[8]          = temp1;
+        v[9]          = temp2;
 
         // stage 5
         v[4]  = v[0];
@@ -3193,11 +3186,11 @@ static void iadst16_low1_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do
         v[15] = v[13];
 
         // stage 8
-        y    = _mm256_mullo_epi32(v[2], cospi32);
-        x    = _mm256_mullo_epi32(v[3], cospi32);
-        v[2] = _mm256_add_epi32(y, x);
-        v[2] = _mm256_add_epi32(v[2], rnding);
-        v[2] = _mm256_srai_epi32(v[2], bit);
+        __m256i y = _mm256_mullo_epi32(v[2], cospi32);
+        x         = _mm256_mullo_epi32(v[3], cospi32);
+        v[2]      = _mm256_add_epi32(y, x);
+        v[2]      = _mm256_add_epi32(v[2], rnding);
+        v[2]      = _mm256_srai_epi32(v[2], bit);
 
         v[3] = _mm256_sub_epi32(y, x);
         v[3] = _mm256_add_epi32(v[3], rnding);
@@ -3300,14 +3293,14 @@ static void iadst16_low8_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do
     const int32_t  log_range = AOMMAX(16, bd + (do_cols ? 6 : 8));
     const __m256i  clamp_lo  = _mm256_set1_epi32(-(1 << (log_range - 1)));
     const __m256i  clamp_hi  = _mm256_set1_epi32((1 << (log_range - 1)) - 1);
-    __m256i        u[16], x, y;
+    __m256i        u[16];
 
     {
         // stage 0
         // stage 1
         // stage 2
         __m256i zero = _mm256_setzero_si256();
-        x            = _mm256_mullo_epi32(in[0], cospi62);
+        __m256i x    = _mm256_mullo_epi32(in[0], cospi62);
         u[0]         = _mm256_add_epi32(x, rnding);
         u[0]         = _mm256_srai_epi32(u[0], bit);
 
@@ -3386,12 +3379,12 @@ static void iadst16_low8_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do
         addsub_avx2(u[7], u[15], &u[7], &u[15], &clamp_lo, &clamp_hi);
 
         // stage 4
-        y    = _mm256_mullo_epi32(u[8], cospi56);
-        x    = _mm256_mullo_epi32(u[9], cospi56);
-        u[8] = _mm256_mullo_epi32(u[8], cospi8);
-        u[8] = _mm256_add_epi32(u[8], x);
-        u[8] = _mm256_add_epi32(u[8], rnding);
-        u[8] = _mm256_srai_epi32(u[8], bit);
+        __m256i y = _mm256_mullo_epi32(u[8], cospi56);
+        x         = _mm256_mullo_epi32(u[9], cospi56);
+        u[8]      = _mm256_mullo_epi32(u[8], cospi8);
+        u[8]      = _mm256_add_epi32(u[8], x);
+        u[8]      = _mm256_add_epi32(u[8], rnding);
+        u[8]      = _mm256_srai_epi32(u[8], bit);
 
         x    = _mm256_mullo_epi32(u[9], cospi8);
         u[9] = _mm256_sub_epi32(y, x);
@@ -3610,17 +3603,17 @@ static void iadst16_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_cols
     const int32_t  log_range = AOMMAX(16, bd + (do_cols ? 6 : 8));
     const __m256i  clamp_lo  = _mm256_set1_epi32(-(1 << (log_range - 1)));
     const __m256i  clamp_hi  = _mm256_set1_epi32((1 << (log_range - 1)) - 1);
-    __m256i        u[16], v[16], x, y;
+    __m256i        u[16], v[16];
 
     {
         // stage 0
         // stage 1
         // stage 2
-        v[0] = _mm256_mullo_epi32(in[15], cospi2);
-        x    = _mm256_mullo_epi32(in[0], cospi62);
-        v[0] = _mm256_add_epi32(v[0], x);
-        v[0] = _mm256_add_epi32(v[0], rnding);
-        v[0] = _mm256_srai_epi32(v[0], bit);
+        v[0]      = _mm256_mullo_epi32(in[15], cospi2);
+        __m256i x = _mm256_mullo_epi32(in[0], cospi62);
+        v[0]      = _mm256_add_epi32(v[0], x);
+        v[0]      = _mm256_add_epi32(v[0], rnding);
+        v[0]      = _mm256_srai_epi32(v[0], bit);
 
         v[1] = _mm256_mullo_epi32(in[15], cospi62);
         x    = _mm256_mullo_epi32(in[0], cospi2);
@@ -3863,11 +3856,11 @@ static void iadst16_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_cols
         v[0] = u[0];
         v[1] = u[1];
 
-        y    = _mm256_mullo_epi32(u[2], cospi32);
-        x    = _mm256_mullo_epi32(u[3], cospi32);
-        v[2] = _mm256_add_epi32(y, x);
-        v[2] = _mm256_add_epi32(v[2], rnding);
-        v[2] = _mm256_srai_epi32(v[2], bit);
+        __m256i y = _mm256_mullo_epi32(u[2], cospi32);
+        x         = _mm256_mullo_epi32(u[3], cospi32);
+        v[2]      = _mm256_add_epi32(y, x);
+        v[2]      = _mm256_add_epi32(v[2], rnding);
+        v[2]      = _mm256_srai_epi32(v[2], bit);
 
         v[3] = _mm256_sub_epi32(y, x);
         v[3] = _mm256_add_epi32(v[3], rnding);
@@ -3955,22 +3948,21 @@ static void iidentity16_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_
     __m256i       v[16];
     __m256i       fact   = _mm256_set1_epi32(2 * new_sqrt2);
     __m256i       offset = _mm256_set1_epi32(1 << (new_sqrt2_bits - 1));
-    __m256i       a0, a1, a2, a3;
 
     for (int32_t i = 0; i < 16; i += 8) {
-        a0       = _mm256_mullo_epi32(in[i], fact);
-        a1       = _mm256_mullo_epi32(in[i + 1], fact);
-        a0       = _mm256_add_epi32(a0, offset);
-        a1       = _mm256_add_epi32(a1, offset);
-        v[i]     = _mm256_srai_epi32(a0, new_sqrt2_bits);
-        v[i + 1] = _mm256_srai_epi32(a1, new_sqrt2_bits);
+        __m256i a0 = _mm256_mullo_epi32(in[i], fact);
+        __m256i a1 = _mm256_mullo_epi32(in[i + 1], fact);
+        a0         = _mm256_add_epi32(a0, offset);
+        a1         = _mm256_add_epi32(a1, offset);
+        v[i]       = _mm256_srai_epi32(a0, new_sqrt2_bits);
+        v[i + 1]   = _mm256_srai_epi32(a1, new_sqrt2_bits);
 
-        a2       = _mm256_mullo_epi32(in[i + 2], fact);
-        a3       = _mm256_mullo_epi32(in[i + 3], fact);
-        a2       = _mm256_add_epi32(a2, offset);
-        a3       = _mm256_add_epi32(a3, offset);
-        v[i + 2] = _mm256_srai_epi32(a2, new_sqrt2_bits);
-        v[i + 3] = _mm256_srai_epi32(a3, new_sqrt2_bits);
+        __m256i a2 = _mm256_mullo_epi32(in[i + 2], fact);
+        __m256i a3 = _mm256_mullo_epi32(in[i + 3], fact);
+        a2         = _mm256_add_epi32(a2, offset);
+        a3         = _mm256_add_epi32(a3, offset);
+        v[i + 2]   = _mm256_srai_epi32(a2, new_sqrt2_bits);
+        v[i + 3]   = _mm256_srai_epi32(a3, new_sqrt2_bits);
 
         a0       = _mm256_mullo_epi32(in[i + 4], fact);
         a1       = _mm256_mullo_epi32(in[i + 5], fact);

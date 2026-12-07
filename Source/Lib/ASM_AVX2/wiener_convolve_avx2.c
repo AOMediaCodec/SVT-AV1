@@ -521,9 +521,8 @@ void svt_av1_highbd_wiener_convolve_add_src_avx2(const uint8_t* const src, const
     uint16_t* const       dst16 = CONVERT_TO_SHORTPTR(dst);
 
     DECLARE_ALIGNED(32, uint16_t, temp[(MAX_SB_SIZE + SUBPEL_TAPS - 1) * MAX_SB_SIZE]);
-    int32_t               intermediate_height = h + SUBPEL_TAPS - 1;
-    const int32_t         center_tap          = ((SUBPEL_TAPS - 1) / 2);
-    const uint16_t* const src_ptr             = src16 - center_tap * src_stride - center_tap;
+    const int32_t         center_tap = ((SUBPEL_TAPS - 1) / 2);
+    const uint16_t* const src_ptr    = src16 - center_tap * src_stride - center_tap;
 
     const __m128i zero_128 = _mm_setzero_si128();
     const __m256i zero_256 = _mm256_setzero_si256();
@@ -535,7 +534,8 @@ void svt_av1_highbd_wiener_convolve_add_src_avx2(const uint8_t* const src, const
 
     /* Horizontal filter */
     {
-        const __m256i clamp_high_ep = _mm256_set1_epi16(WIENER_CLAMP_LIMIT(conv_params->round_0, bd) - 1);
+        int32_t       intermediate_height = h + SUBPEL_TAPS - 1;
+        const __m256i clamp_high_ep       = _mm256_set1_epi16(WIENER_CLAMP_LIMIT(conv_params->round_0, bd) - 1);
 
         // coeffs [ f7 f6 f5 f4 f3 f2 f1 f0 ]
         const __m128i coeffs_x = _mm_add_epi16(xx_loadu_128(filter_x), offset);

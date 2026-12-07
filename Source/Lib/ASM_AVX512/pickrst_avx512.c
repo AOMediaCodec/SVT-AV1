@@ -1457,7 +1457,7 @@ static INLINE void compute_stats_win5_avx512(const int16_t* const d, const int32
 
             if (h8 != height) {
                 const __m256i perm = _mm256_setr_epi32(1, 2, 3, 4, 5, 6, 7, 0);
-                __m128i       dd128, ds128;
+                __m128i       dd128;
 
                 ds[0] = _mm256_insert_epi16(ds[0], d_j[0 * d_stride], 0);
                 ds[0] = _mm256_insert_epi16(ds[0], d_j[0 * d_stride + width], 1);
@@ -1484,10 +1484,10 @@ static INLINE void compute_stats_win5_avx512(const int16_t* const d, const int32
                     t     = _mm_insert_epi16(t, di[0 * d_stride + width], 1);
                     dd[0] = _mm256_broadcastd_epi32(t);
 
-                    ds128 = _mm_cvtsi32_si128(d_j[0 * d_stride]);
-                    ds128 = _mm_insert_epi16(ds128, d_j[0 * d_stride + width], 1);
-                    ds128 = _mm_unpacklo_epi32(ds128, ds128);
-                    ds128 = _mm_unpacklo_epi32(ds128, ds128);
+                    __m128i ds128 = _mm_cvtsi32_si128(d_j[0 * d_stride]);
+                    ds128         = _mm_insert_epi16(ds128, d_j[0 * d_stride + width], 1);
+                    ds128         = _mm_unpacklo_epi32(ds128, ds128);
+                    ds128         = _mm_unpacklo_epi32(ds128, ds128);
 
                     dd128 = _mm_insert_epi16(dd128, -di[4 * d_stride], 6);
                     dd128 = _mm_insert_epi16(dd128, di[4 * d_stride + width], 7);
@@ -2028,7 +2028,7 @@ static INLINE void compute_stats_win7_avx512(const int16_t* const d, const int32
             const int16_t* di                         = d + i - 1;
             const int16_t* d_j                        = d + j - 1;
             __m256i        deltas[2 * WIENER_WIN - 1] = {0};
-            __m256i        deltas_t[8] = {0}, deltas_tt[4] = {0}; // Initialized to avoid warning.
+            __m256i        deltas_tt[4]               = {0};
             __m256i        dd[WIENER_WIN] = {0}, ds[WIENER_WIN] = {0}; // Initialized to avoid warning.
 
             dd[0] = _mm256_insert_epi16(dd[0], di[0 * d_stride], 0);
@@ -2125,19 +2125,20 @@ static INLINE void compute_stats_win7_avx512(const int16_t* const d, const int32
                 deltas[0]            = _mm256_inserti128_si256(_mm256_castsi128_si256(delta0), delta1, 1);
                 deltas[1]            = _mm256_inserti128_si256(_mm256_castsi128_si256(delta2), delta3, 1);
             } else {
-                deltas[0]  = hsub_32x8_to_64x4_avx2(deltas[0]);
-                deltas[1]  = hsub_32x8_to_64x4_avx2(deltas[1]);
-                deltas[2]  = hsub_32x8_to_64x4_avx2(deltas[2]);
-                deltas[3]  = hsub_32x8_to_64x4_avx2(deltas[3]);
-                deltas[4]  = hsub_32x8_to_64x4_avx2(deltas[4]);
-                deltas[5]  = hsub_32x8_to_64x4_avx2(deltas[5]);
-                deltas[6]  = hsub_32x8_to_64x4_avx2(deltas[6]);
-                deltas[7]  = hsub_32x8_to_64x4_avx2(deltas[7]);
-                deltas[8]  = hsub_32x8_to_64x4_avx2(deltas[8]);
-                deltas[9]  = hsub_32x8_to_64x4_avx2(deltas[9]);
-                deltas[10] = hsub_32x8_to_64x4_avx2(deltas[10]);
-                deltas[11] = hsub_32x8_to_64x4_avx2(deltas[11]);
-                deltas[12] = hsub_32x8_to_64x4_avx2(deltas[12]);
+                __m256i deltas_t[8] = {0}; // Initialized to avoid warning.
+                deltas[0]           = hsub_32x8_to_64x4_avx2(deltas[0]);
+                deltas[1]           = hsub_32x8_to_64x4_avx2(deltas[1]);
+                deltas[2]           = hsub_32x8_to_64x4_avx2(deltas[2]);
+                deltas[3]           = hsub_32x8_to_64x4_avx2(deltas[3]);
+                deltas[4]           = hsub_32x8_to_64x4_avx2(deltas[4]);
+                deltas[5]           = hsub_32x8_to_64x4_avx2(deltas[5]);
+                deltas[6]           = hsub_32x8_to_64x4_avx2(deltas[6]);
+                deltas[7]           = hsub_32x8_to_64x4_avx2(deltas[7]);
+                deltas[8]           = hsub_32x8_to_64x4_avx2(deltas[8]);
+                deltas[9]           = hsub_32x8_to_64x4_avx2(deltas[9]);
+                deltas[10]          = hsub_32x8_to_64x4_avx2(deltas[10]);
+                deltas[11]          = hsub_32x8_to_64x4_avx2(deltas[11]);
+                deltas[12]          = hsub_32x8_to_64x4_avx2(deltas[12]);
 
                 transpose_64bit_4x8_avx2(deltas + 0, deltas_t);
                 deltas_t[0]  = _mm256_add_epi64(deltas_t[0], deltas_t[2]);

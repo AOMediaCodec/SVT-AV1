@@ -101,7 +101,7 @@ static void set_global_motion_field(PictureControlSet* pcs) {
 void svt_av1_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
                              Quants* const quants, Dequants* const deq) {
-    int32_t i, q, quant_qtx;
+    int32_t i, q;
 
     for (q = 0; q < QINDEX_RANGE; q++) {
         int32_t qzbin_factor     = svt_aom_get_qzbin_factor(q, bit_depth);
@@ -125,7 +125,7 @@ void svt_av1_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth,
 
         for (i = 0; i < 2; ++i) {
             int32_t qrounding_factor_fp = 64;
-            quant_qtx                   = i == 0 ? svt_aom_dc_quant_qtx(q, y_dc_delta_q, bit_depth)
+            int32_t quant_qtx           = i == 0 ? svt_aom_dc_quant_qtx(q, y_dc_delta_q, bit_depth)
                                                  : svt_aom_ac_quant_qtx(q, 0, bit_depth);
             svt_aom_invert_quant(&quants->y_quant[q][i], &quants->y_quant_shift[q][i], quant_qtx);
             quants->y_quant_fp[q][i] = (int16_t)((1 << 16) / quant_qtx);

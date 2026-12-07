@@ -48,21 +48,19 @@ static INLINE void av1_round_shift_rect_array_32_sse4_1(__m128i* input, __m128i*
     int32_t       i;
     if (bit > 0) {
         const __m128i round1 = _mm_set1_epi32(1 << (bit - 1));
-        __m128i       r0, r1, r2, r3;
         for (i = 0; i < size; i++) {
-            r0        = _mm_add_epi32(input[i], round1);
-            r1        = _mm_srai_epi32(r0, bit);
-            r2        = _mm_mullo_epi32(sqrt2, r1);
-            r3        = _mm_add_epi32(r2, round2);
-            output[i] = _mm_srai_epi32(r3, new_sqrt2_bits);
+            __m128i r0 = _mm_add_epi32(input[i], round1);
+            __m128i r1 = _mm_srai_epi32(r0, bit);
+            __m128i r2 = _mm_mullo_epi32(sqrt2, r1);
+            __m128i r3 = _mm_add_epi32(r2, round2);
+            output[i]  = _mm_srai_epi32(r3, new_sqrt2_bits);
         }
     } else {
-        __m128i r0, r1, r2;
         for (i = 0; i < size; i++) {
-            r0        = _mm_slli_epi32(input[i], -bit);
-            r1        = _mm_mullo_epi32(sqrt2, r0);
-            r2        = _mm_add_epi32(r1, round2);
-            output[i] = _mm_srai_epi32(r2, new_sqrt2_bits);
+            __m128i r0 = _mm_slli_epi32(input[i], -bit);
+            __m128i r1 = _mm_mullo_epi32(sqrt2, r0);
+            __m128i r2 = _mm_add_epi32(r1, round2);
+            output[i]  = _mm_srai_epi32(r2, new_sqrt2_bits);
         }
     }
 }

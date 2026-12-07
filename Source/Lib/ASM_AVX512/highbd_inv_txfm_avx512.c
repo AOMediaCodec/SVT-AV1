@@ -607,9 +607,7 @@ static INLINE __m256i highbd_clamp_epi16_avx512(__m256i u, int32_t bd) {
 
 static INLINE void write_buffer_16x16_avx512_new(__m512i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                                  int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd) {
-    __m512i  u1, v0, index;
-    __m256i  u0, a, b;
-    __m128i  p, q, r, s;
+    __m512i  index;
     int32_t  i     = 0;
     uint32_t idx[] = {15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
     index          = _mm512_loadu_si512((const __m256i*)idx);
@@ -622,27 +620,27 @@ static INLINE void write_buffer_16x16_avx512_new(__m512i* in, uint16_t* output_r
     }
 
     while (i < 16) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
 
-        u1 = _mm512_cvtepu16_epi32(u0);
-        v0 = in[i];
+        __m512i u1 = _mm512_cvtepu16_epi32(u0);
+        __m512i v0 = in[i];
         if (fliplr) {
             v0 = _mm512_permutexvar_epi32(index, v0);
         }
 
         v0 = _mm512_add_epi32(v0, u1);
 
-        a  = _mm512_castsi512_si256(v0);
-        b  = _mm512_extracti64x4_epi64(v0, ONE);
-        p  = _mm256_castsi256_si128(a);
-        q  = _mm256_extracti128_si256(a, ONE);
-        r  = _mm256_castsi256_si128(b);
-        s  = _mm256_extracti128_si256(b, ONE);
-        p  = _mm_packus_epi32(p, q);
-        r  = _mm_packus_epi32(r, s);
-        u0 = _mm256_castsi128_si256(p);
-        u0 = _mm256_insertf128_si256(u0, r, ONE);
-        u0 = highbd_clamp_epi16_avx512(u0, bd);
+        __m256i a = _mm512_castsi512_si256(v0);
+        __m256i b = _mm512_extracti64x4_epi64(v0, ONE);
+        __m128i p = _mm256_castsi256_si128(a);
+        __m128i q = _mm256_extracti128_si256(a, ONE);
+        __m128i r = _mm256_castsi256_si128(b);
+        __m128i s = _mm256_extracti128_si256(b, ONE);
+        p         = _mm_packus_epi32(p, q);
+        r         = _mm_packus_epi32(r, s);
+        u0        = _mm256_castsi128_si256(p);
+        u0        = _mm256_insertf128_si256(u0, r, ONE);
+        u0        = highbd_clamp_epi16_avx512(u0, bd);
 
         _mm256_storeu_si256((__m256i*)output_w, u0);
 
@@ -654,8 +652,7 @@ static INLINE void write_buffer_16x16_avx512_new(__m512i* in, uint16_t* output_r
 
 static INLINE void write_buffer_16x16_avx512(__m512i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                              int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd) {
-    __m512i  u1, v0, index;
-    __m256i  u0;
+    __m512i  index;
     int32_t  i     = 0;
     uint32_t idx[] = {15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
     index          = _mm512_loadu_si512((const __m256i*)idx);
@@ -668,10 +665,10 @@ static INLINE void write_buffer_16x16_avx512(__m512i* in, uint16_t* output_r, in
     }
 
     while (i < 16) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
 
-        u1 = _mm512_cvtepu16_epi32(u0);
-        v0 = in[i];
+        __m512i u1 = _mm512_cvtepu16_epi32(u0);
+        __m512i v0 = in[i];
         if (fliplr) {
             v0 = _mm512_permutexvar_epi32(index, v0);
         }
@@ -2403,16 +2400,15 @@ static void idct64_avx512(__m512i* in, __m512i* out, const int8_t bit, int32_t d
 
 static void iidtx16_avx512(__m512i* in, __m512i* out, const int8_t bit, int32_t col_num) {
     (void)bit;
-    const uint8_t bits     = 12; // new_sqrt2_bits = 12
-    const int32_t sqrt     = 2 * 5793; // 2 * new_sqrt2
-    const __m512i newsqrt  = _mm512_set1_epi32(sqrt);
-    const __m512i rounding = _mm512_set1_epi32(1 << (bits - 1));
-    __m512i       temp;
+    const uint8_t bits      = 12; // new_sqrt2_bits = 12
+    const int32_t sqrt      = 2 * 5793; // 2 * new_sqrt2
+    const __m512i newsqrt   = _mm512_set1_epi32(sqrt);
+    const __m512i rounding  = _mm512_set1_epi32(1 << (bits - 1));
     int32_t       num_iters = 16 * col_num;
     for (int32_t i = 0; i < num_iters; i++) {
-        temp   = _mm512_mullo_epi32(in[i], newsqrt);
-        temp   = _mm512_add_epi32(temp, rounding);
-        out[i] = _mm512_srai_epi32(temp, bits);
+        __m512i temp = _mm512_mullo_epi32(in[i], newsqrt);
+        temp         = _mm512_add_epi32(temp, rounding);
+        out[i]       = _mm512_srai_epi32(temp, bits);
     }
 }
 
@@ -2425,16 +2421,14 @@ void iidtx32_avx512(__m512i* input, __m512i* output, const int8_t cos_bit, int32
 
 static void write_buffer_16x16n_avx512(__m512i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd, int32_t size) {
-    __m512i u1, v0;
-    __m256i u0;
     int32_t i = 0;
     (void)fliplr;
     (void)flipud;
     while (i < size) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
-        u1 = _mm512_cvtepu16_epi32(u0);
-        v0 = in[i];
-        v0 = _mm512_add_epi32(v0, u1);
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m512i u1 = _mm512_cvtepu16_epi32(u0);
+        __m512i v0 = in[i];
+        v0         = _mm512_add_epi32(v0, u1);
         highbd_clamp_epi32_avx512(&v0, bd);
         u0 = _mm512_cvtepi32_epi16(v0);
         _mm256_storeu_si256((__m256i*)output_w, u0);
@@ -2446,25 +2440,23 @@ static void write_buffer_16x16n_avx512(__m512i* in, uint16_t* output_r, int32_t 
 
 static void write_buffer_64x16n_avx512(__m512i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd, int32_t size) {
-    __m512i v0, v1, v2, v3, x0, x1, x2, x3;
-    __m256i u0, u1, u2, u3;
     int32_t i = 0;
     (void)fliplr;
     (void)flipud;
     while (i < size) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
-        u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
-        u2 = _mm256_loadu_si256((const __m256i*)(output_r + 32));
-        u3 = _mm256_loadu_si256((const __m256i*)(output_r + 48));
-        x0 = _mm512_cvtepu16_epi32(u0);
-        x1 = _mm512_cvtepu16_epi32(u1);
-        x2 = _mm512_cvtepu16_epi32(u2);
-        x3 = _mm512_cvtepu16_epi32(u3);
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
+        __m256i u2 = _mm256_loadu_si256((const __m256i*)(output_r + 32));
+        __m256i u3 = _mm256_loadu_si256((const __m256i*)(output_r + 48));
+        __m512i x0 = _mm512_cvtepu16_epi32(u0);
+        __m512i x1 = _mm512_cvtepu16_epi32(u1);
+        __m512i x2 = _mm512_cvtepu16_epi32(u2);
+        __m512i x3 = _mm512_cvtepu16_epi32(u3);
 
-        v0 = in[i];
-        v1 = in[i + 1];
-        v2 = in[i + 2];
-        v3 = in[i + 3];
+        __m512i v0 = in[i];
+        __m512i v1 = in[i + 1];
+        __m512i v2 = in[i + 2];
+        __m512i v3 = in[i + 3];
 
         v0 = _mm512_add_epi32(v0, x0);
         v1 = _mm512_add_epi32(v1, x1);
@@ -2493,20 +2485,18 @@ static void write_buffer_64x16n_avx512(__m512i* in, uint16_t* output_r, int32_t 
 
 static void write_buffer_32x16n_avx512(__m512i* in, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, int32_t fliplr, int32_t flipud, int32_t bd, int32_t size) {
-    __m512i v0, v1, x0, x1;
-    __m256i u0, u1;
     int32_t i = 0;
     (void)fliplr;
     (void)flipud;
     while (i < size) {
-        u0 = _mm256_loadu_si256((const __m256i*)output_r);
-        u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
+        __m256i u0 = _mm256_loadu_si256((const __m256i*)output_r);
+        __m256i u1 = _mm256_loadu_si256((const __m256i*)(output_r + 16));
 
-        x0 = _mm512_cvtepu16_epi32(u0);
-        x1 = _mm512_cvtepu16_epi32(u1);
+        __m512i x0 = _mm512_cvtepu16_epi32(u0);
+        __m512i x1 = _mm512_cvtepu16_epi32(u1);
 
-        v0 = in[i];
-        v1 = in[i + 1];
+        __m512i v0 = in[i];
+        __m512i v1 = in[i + 1];
 
         v0 = _mm512_add_epi32(v0, x0);
         v1 = _mm512_add_epi32(v1, x1);
@@ -2548,21 +2538,19 @@ static INLINE void av1_round_shift_rect_array_32_avx512(__m512i* input, __m512i*
     int32_t       i;
     if (bit > 0) {
         const __m512i round1 = _mm512_set1_epi32(1 << (bit - 1));
-        __m512i       r0, r1, r2, r3;
         for (i = 0; i < size; i++) {
-            r0        = _mm512_add_epi32(input[i], round1);
-            r1        = _mm512_srai_epi32(r0, (uint8_t)bit);
-            r2        = _mm512_mullo_epi32(sqrt2, r1);
-            r3        = _mm512_add_epi32(r2, round2);
-            output[i] = _mm512_srai_epi32(r3, (uint8_t)12);
+            __m512i r0 = _mm512_add_epi32(input[i], round1);
+            __m512i r1 = _mm512_srai_epi32(r0, (uint8_t)bit);
+            __m512i r2 = _mm512_mullo_epi32(sqrt2, r1);
+            __m512i r3 = _mm512_add_epi32(r2, round2);
+            output[i]  = _mm512_srai_epi32(r3, (uint8_t)12);
         }
     } else {
-        __m512i r0, r1, r2;
         for (i = 0; i < size; i++) {
-            r0        = _mm512_slli_epi32(input[i], (uint8_t)-bit);
-            r1        = _mm512_mullo_epi32(sqrt2, r0);
-            r2        = _mm512_add_epi32(r1, round2);
-            output[i] = _mm512_srai_epi32(r2, (uint8_t)12);
+            __m512i r0 = _mm512_slli_epi32(input[i], (uint8_t)-bit);
+            __m512i r1 = _mm512_mullo_epi32(sqrt2, r0);
+            __m512i r2 = _mm512_add_epi32(r1, round2);
+            output[i]  = _mm512_srai_epi32(r2, (uint8_t)12);
         }
     }
 }

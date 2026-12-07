@@ -84,16 +84,15 @@ static INLINE void load_buffer_16x16_avx512(const int16_t* input, __m512i* out, 
 
 static void fidtx16x16_avx512(const __m512i* in, __m512i* out, const int8_t bit, const int32_t col_num) {
     (void)bit;
-    const uint8_t bits     = 12; // new_sqrt2_bits = 12
-    const int32_t sqrt     = 2 * 5793; // 2 * new_sqrt2
-    const __m512i newsqrt  = _mm512_set1_epi32(sqrt);
-    const __m512i rounding = _mm512_set1_epi32(1 << (bits - 1));
-    __m512i       temp;
+    const uint8_t bits      = 12; // new_sqrt2_bits = 12
+    const int32_t sqrt      = 2 * 5793; // 2 * new_sqrt2
+    const __m512i newsqrt   = _mm512_set1_epi32(sqrt);
+    const __m512i rounding  = _mm512_set1_epi32(1 << (bits - 1));
     int32_t       num_iters = 16 * col_num;
     for (int32_t i = 0; i < num_iters; i++) {
-        temp   = _mm512_mullo_epi32(in[i], newsqrt);
-        temp   = _mm512_add_epi32(temp, rounding);
-        out[i] = _mm512_srai_epi32(temp, bits);
+        __m512i temp = _mm512_mullo_epi32(in[i], newsqrt);
+        temp         = _mm512_add_epi32(temp, rounding);
+        out[i]       = _mm512_srai_epi32(temp, bits);
     }
 }
 
@@ -168,7 +167,7 @@ static void fadst16x16_avx512(const __m512i* in, __m512i* out, const int8_t bit,
     const __m512i  rnding   = _mm512_set1_epi32(1 << (bit - 1));
     const __m512i  zeroes   = _mm512_setzero_si512();
 
-    __m512i u[16], v[16], x, y;
+    __m512i u[16], v[16];
     int32_t col;
 
     for (col = 0; col < col_num; ++col) {
@@ -183,11 +182,11 @@ static void fadst16x16_avx512(const __m512i* in, __m512i* out, const int8_t bit,
         u[14] = _mm512_sub_epi32(zeroes, in[5 * col_num + col]);
 
         // stage 2
-        x    = _mm512_mullo_epi32(u[2], cospi32);
-        y    = _mm512_mullo_epi32(in[8 * col_num + col], cospi32);
-        v[2] = _mm512_add_epi32(x, y);
-        v[2] = _mm512_add_epi32(v[2], rnding);
-        v[2] = _mm512_srai_epi32(v[2], (uint8_t)bit);
+        __m512i x = _mm512_mullo_epi32(u[2], cospi32);
+        __m512i y = _mm512_mullo_epi32(in[8 * col_num + col], cospi32);
+        v[2]      = _mm512_add_epi32(x, y);
+        v[2]      = _mm512_add_epi32(v[2], rnding);
+        v[2]      = _mm512_srai_epi32(v[2], (uint8_t)bit);
 
         v[3] = _mm512_sub_epi32(x, y);
         v[3] = _mm512_add_epi32(v[3], rnding);
@@ -338,7 +337,7 @@ static void fdct16x16_avx512(const __m512i* in, __m512i* out, const int8_t bit, 
     const __m512i  cospi12  = _mm512_set1_epi32(cospi[12]);
     const __m512i  cospi52  = _mm512_set1_epi32(cospi[52]);
     const __m512i  rnding   = _mm512_set1_epi32(1 << (bit - 1));
-    __m512i        u[16], v[16], x;
+    __m512i        u[16], v[16];
     int32_t        col;
 
     for (col = 0; col < col_num; ++col) {
@@ -371,11 +370,11 @@ static void fdct16x16_avx512(const __m512i* in, __m512i* out, const int8_t bit, 
         v[3] = _mm512_add_epi32(u[3], u[4]);
         v[4] = _mm512_sub_epi32(u[3], u[4]);
 
-        v[10] = _mm512_mullo_epi32(u[10], cospim32);
-        x     = _mm512_mullo_epi32(u[13], cospi32);
-        v[10] = _mm512_add_epi32(v[10], x);
-        v[10] = _mm512_add_epi32(v[10], rnding);
-        v[10] = _mm512_srai_epi32(v[10], (uint8_t)bit);
+        v[10]     = _mm512_mullo_epi32(u[10], cospim32);
+        __m512i x = _mm512_mullo_epi32(u[13], cospi32);
+        v[10]     = _mm512_add_epi32(v[10], x);
+        v[10]     = _mm512_add_epi32(v[10], rnding);
+        v[10]     = _mm512_srai_epi32(v[10], (uint8_t)bit);
 
         v[13] = _mm512_mullo_epi32(u[10], cospi32);
         x     = _mm512_mullo_epi32(u[13], cospim32);
@@ -1079,30 +1078,27 @@ static void fidtx64x64_avx512(const __m512i* input, __m512i* output) {
     const __m512i newsqrt  = _mm512_set1_epi32(sqrt);
     const __m512i rounding = _mm512_set1_epi32(1 << (bits - 1));
 
-    __m512i temp;
     int32_t num_iters = 64 * col_num;
     for (int32_t i = 0; i < num_iters; i++) {
-        temp      = _mm512_mullo_epi32(input[i], newsqrt);
-        temp      = _mm512_add_epi32(temp, rounding);
-        output[i] = _mm512_srai_epi32(temp, bits);
+        __m512i temp = _mm512_mullo_epi32(input[i], newsqrt);
+        temp         = _mm512_add_epi32(temp, rounding);
+        output[i]    = _mm512_srai_epi32(temp, bits);
     }
 }
 
 static INLINE void load_buffer_64x64_avx512(const int16_t* input, int32_t stride, __m512i* output) {
-    __m256i x0, x1, x2, x3;
-    __m512i v0, v1, v2, v3;
     int32_t i;
 
     for (i = 0; i < 64; ++i) {
-        x0 = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
-        x1 = _mm256_loadu_si256((const __m256i*)(input + 1 * 16));
-        x2 = _mm256_loadu_si256((const __m256i*)(input + 2 * 16));
-        x3 = _mm256_loadu_si256((const __m256i*)(input + 3 * 16));
+        __m256i x0 = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
+        __m256i x1 = _mm256_loadu_si256((const __m256i*)(input + 1 * 16));
+        __m256i x2 = _mm256_loadu_si256((const __m256i*)(input + 2 * 16));
+        __m256i x3 = _mm256_loadu_si256((const __m256i*)(input + 3 * 16));
 
-        v0 = _mm512_cvtepi16_epi32(x0);
-        v1 = _mm512_cvtepi16_epi32(x1);
-        v2 = _mm512_cvtepi16_epi32(x2);
-        v3 = _mm512_cvtepi16_epi32(x3);
+        __m512i v0 = _mm512_cvtepi16_epi32(x0);
+        __m512i v1 = _mm512_cvtepi16_epi32(x1);
+        __m512i v2 = _mm512_cvtepi16_epi32(x2);
+        __m512i v3 = _mm512_cvtepi16_epi32(x3);
 
         _mm512_storeu_si512(output + 0, v0);
         _mm512_storeu_si512(output + 1, v1);
@@ -2104,23 +2100,21 @@ static AOM_FORCE_INLINE void av1_round_shift_rect_array_wxh_N2_avx512(__m512i* i
     int32_t       i, j;
     if (bit > 0) {
         const __m512i round1 = _mm512_set1_epi32(1 << (bit - 1));
-        __m512i       r0, r1, r2, r3;
         for (i = 0; i < height; i++) {
             for (j = 0; j < col_num / 2; j++) {
-                r0                      = _mm512_add_epi32(input[i * col_num + j], round1);
-                r1                      = _mm512_srai_epi32(r0, (uint8_t)bit);
-                r2                      = _mm512_mullo_epi32(sqrt2, r1);
-                r3                      = _mm512_add_epi32(r2, round2);
+                __m512i r0              = _mm512_add_epi32(input[i * col_num + j], round1);
+                __m512i r1              = _mm512_srai_epi32(r0, (uint8_t)bit);
+                __m512i r2              = _mm512_mullo_epi32(sqrt2, r1);
+                __m512i r3              = _mm512_add_epi32(r2, round2);
                 output[i * col_num + j] = _mm512_srai_epi32(r3, (uint8_t)12);
             }
         }
     } else {
-        __m512i r0, r1, r2;
         for (i = 0; i < height; i++) {
             for (j = 0; j < col_num / 2; j++) {
-                r0                      = _mm512_slli_epi32(input[i * col_num + j], (uint8_t)-bit);
-                r1                      = _mm512_mullo_epi32(sqrt2, r0);
-                r2                      = _mm512_add_epi32(r1, round2);
+                __m512i r0              = _mm512_slli_epi32(input[i * col_num + j], (uint8_t)-bit);
+                __m512i r1              = _mm512_mullo_epi32(sqrt2, r0);
+                __m512i r2              = _mm512_add_epi32(r1, round2);
                 output[i * col_num + j] = _mm512_srai_epi32(r2, (uint8_t)12);
             }
         }
@@ -2150,16 +2144,14 @@ static AOM_FORCE_INLINE void clear_buffer_wxh_N2_avx512(__m512i* buff, int32_t w
 }
 
 static AOM_FORCE_INLINE void load_buffer_32x32_in_64x64_avx512(const int16_t* input, int32_t stride, __m512i* output) {
-    __m256i x0, x1;
-    __m512i v0, v1;
     int32_t i;
 
     for (i = 0; i < 32; ++i) {
-        x0 = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
-        x1 = _mm256_loadu_si256((const __m256i*)(input + 1 * 16));
+        __m256i x0 = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
+        __m256i x1 = _mm256_loadu_si256((const __m256i*)(input + 1 * 16));
 
-        v0 = _mm512_cvtepi16_epi32(x0);
-        v1 = _mm512_cvtepi16_epi32(x1);
+        __m512i v0 = _mm512_cvtepi16_epi32(x0);
+        __m512i v1 = _mm512_cvtepi16_epi32(x1);
 
         _mm512_storeu_si512(output + 0, v0);
         _mm512_storeu_si512(output + 1, v1);
@@ -2171,12 +2163,11 @@ static AOM_FORCE_INLINE void load_buffer_32x32_in_64x64_avx512(const int16_t* in
 
 static AOM_FORCE_INLINE void load_buffer_16xh_in_32x32_avx512(const int16_t* input, __m512i* output, int32_t stride,
                                                               int32_t height) {
-    __m256i temp;
     int32_t i;
 
     for (i = 0; i < height; ++i) {
-        temp      = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
-        output[0] = _mm512_cvtepi16_epi32(temp);
+        __m256i temp = _mm256_loadu_si256((const __m256i*)(input + 0 * 16));
+        output[0]    = _mm512_cvtepi16_epi32(temp);
 
         input += stride;
         output += 2;
@@ -2873,10 +2864,9 @@ static void fidtx64x64_N2_avx512(const __m512i* input, __m512i* output) {
     const __m512i newsqrt  = _mm512_set1_epi32(sqrt);
     const __m512i rounding = _mm512_set1_epi32(1 << (bits - 1));
 
-    __m512i temp;
     int32_t num_iters = 64 * col_num;
     for (int32_t i = 0; i < num_iters / 2; i += 4) {
-        temp          = _mm512_mullo_epi32(input[i], newsqrt);
+        __m512i temp  = _mm512_mullo_epi32(input[i], newsqrt);
         temp          = _mm512_add_epi32(temp, rounding);
         output[i]     = _mm512_srai_epi32(temp, bits);
         temp          = _mm512_mullo_epi32(input[i + 1], newsqrt);
@@ -3391,13 +3381,11 @@ static AOM_FORCE_INLINE void av1_round_shift_array_64x64_N4_avx512(__m512i* inpu
 }
 
 static AOM_FORCE_INLINE void load_buffer_16x16_in_64x64_avx512(const int16_t* input, int32_t stride, __m512i* output) {
-    __m256i x0;
-    __m512i v0;
     int32_t i;
 
     for (i = 0; i < 16; ++i) {
-        x0 = _mm256_loadu_si256((const __m256i*)(input));
-        v0 = _mm512_cvtepi16_epi32(x0);
+        __m256i x0 = _mm256_loadu_si256((const __m256i*)(input));
+        __m512i v0 = _mm512_cvtepi16_epi32(x0);
         _mm512_storeu_si512(output, v0);
 
         input += stride;
@@ -3956,11 +3944,10 @@ static void fidtx64x64_N4_avx512(const __m512i* input, __m512i* output) {
     const __m512i newsqrt  = _mm512_set1_epi32(sqrt);
     const __m512i rounding = _mm512_set1_epi32(1 << (bits - 1));
 
-    __m512i temp;
     for (int32_t i = 0; i < 64; i += 4) {
-        temp      = _mm512_mullo_epi32(input[i], newsqrt);
-        temp      = _mm512_add_epi32(temp, rounding);
-        output[i] = _mm512_srai_epi32(temp, bits);
+        __m512i temp = _mm512_mullo_epi32(input[i], newsqrt);
+        temp         = _mm512_add_epi32(temp, rounding);
+        output[i]    = _mm512_srai_epi32(temp, bits);
     }
 }
 

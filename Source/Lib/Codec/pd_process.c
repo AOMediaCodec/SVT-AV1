@@ -261,10 +261,6 @@ static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceCo
     PictureParentControlSet* future_pcs_ptr  = parent_pcs_window[2];
 
     // calculating the frame threshold based on the number of 64x64 blocks in the frame
-    uint32_t region_threshold;
-
-    bool is_abrupt_change; // this variable signals an abrupt change (scene change or flash)
-    bool is_scene_change; // this variable signals a frame representing a scene change
 
     uint32_t** ahd_running_avg = pd_ctx->ahd_running_avg;
 
@@ -273,8 +269,6 @@ static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceCo
 
     uint32_t region_width;
     uint32_t region_height;
-    uint32_t region_width_offset;
-    uint32_t region_height_offset;
 
     uint32_t is_abrupt_change_count = 0;
     uint32_t is_scene_change_count  = 0;
@@ -296,20 +290,20 @@ static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceCo
              region_in_picture_height_index < scs->picture_analysis_number_of_regions_per_height;
              region_in_picture_height_index++) { // loop over vertical regions
 
-            is_abrupt_change = false;
-            is_scene_change  = false;
+            bool is_abrupt_change = false; // this variable signals an abrupt change (scene change or flash)
+            bool is_scene_change  = false; // this variable signals a frame representing a scene change
 
             // accumulative histogram (absolute) differences between the past and current frame
             uint32_t ahd = 0;
 
-            region_width_offset = (region_in_picture_width_index ==
-                                   scs->picture_analysis_number_of_regions_per_width - 1)
+            uint32_t region_width_offset = (region_in_picture_width_index ==
+                                            scs->picture_analysis_number_of_regions_per_width - 1)
                 ? parent_pcs_window[1]->enhanced_pic->width -
                     (scs->picture_analysis_number_of_regions_per_width * region_width)
                 : 0;
 
-            region_height_offset = (region_in_picture_height_index ==
-                                    scs->picture_analysis_number_of_regions_per_height - 1)
+            uint32_t region_height_offset = (region_in_picture_height_index ==
+                                             scs->picture_analysis_number_of_regions_per_height - 1)
                 ? parent_pcs_window[1]->enhanced_pic->height -
                     (scs->picture_analysis_number_of_regions_per_height * region_height)
                 : 0;
@@ -317,7 +311,7 @@ static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceCo
             region_width += region_width_offset;
             region_height += region_height_offset;
 
-            region_threshold = SCENE_TH * NUM64x64INPIC(region_width, region_height);
+            uint32_t region_threshold = SCENE_TH * NUM64x64INPIC(region_width, region_height);
 
             for (int bin = 0; bin < HISTOGRAM_NUMBER_OF_BINS; ++bin) {
                 ahd += ABS((int32_t)current_pcs_ptr
@@ -1369,9 +1363,9 @@ static bool apply_ref_use(PictureParentControlSet* pcs, PictureDecisionContext* 
 static void apply_ref_mgmt_events(PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
     uint8_t    new_store_slot = (uint8_t)REF_FRAMES;
     const bool have_event     = pcs->ref_mgmt.store_id != 0 || pcs->ref_mgmt.clear_id != 0 || pcs->ref_mgmt.use_id != 0;
-    bool       events_ok      = have_event;
 
     if (have_event) {
+        bool events_ok = have_event;
         if (pcs->is_overlay) {
             SVT_ERROR("Ref-frame mgmt: ignoring events on AV1 overlay frame poc=%lu\n",
                       (unsigned long)pcs->picture_number);
@@ -4447,9 +4441,8 @@ void print_pre_ass_buffer(EncodeContext* ctx, PictureParentControlSet* pcs, uint
 #endif
 
 static PaReferenceEntry* search_ref_in_ref_queue_pa(EncodeContext* enc_ctx, uint64_t ref_poc) {
-    PaReferenceEntry* ref_entry_ptr = NULL;
     for (uint8_t i = 0; i < REF_FRAMES; i++) {
-        ref_entry_ptr = enc_ctx->pd_dpb[i];
+        PaReferenceEntry* ref_entry_ptr = enc_ctx->pd_dpb[i];
 
         if (ref_entry_ptr && ref_entry_ptr->picture_number == ref_poc) {
             return ref_entry_ptr;
