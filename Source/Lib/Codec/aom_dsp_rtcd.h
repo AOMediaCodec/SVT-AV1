@@ -901,12 +901,11 @@ RTCD_EXTERN void (*apply_filtering_central_highbd)(struct MeContext *me_ctx, EbP
 void svt_aom_downsample_2d_sse4_1(uint8_t *input_samples, uint32_t input_stride, uint32_t input_area_width, uint32_t input_area_height, uint8_t *decim_samples, uint32_t decim_stride, uint32_t decim_step);
 void svt_aom_downsample_2d_avx2(uint8_t *input_samples, uint32_t input_stride, uint32_t input_area_width, uint32_t input_area_height, uint8_t *decim_samples, uint32_t decim_stride, uint32_t decim_step);
 RTCD_EXTERN void (*downsample_2d)(uint8_t *input_samples, uint32_t input_stride, uint32_t input_area_width, uint32_t input_area_height, uint8_t *decim_samples, uint32_t decim_stride, uint32_t decim_step);
-RTCD_EXTERN void(*svt_ext_sad_calculation_8x8_16x16)(uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride, uint32_t *p_best_sad_8x8, uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8, uint32_t *p_best_mv16x16, uint32_t mv, uint32_t *p_sad16x16, uint32_t *p_sad8x8, bool sub_sad);
+RTCD_EXTERN void(*svt_ext_sad_calculation_8x8_16x16)(uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride, uint32_t *p_best_sad_8x8, uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8, uint32_t *p_best_mv16x16, uint32_t mv, uint32_t *p_sad16x16, bool sub_sad);
 void svt_ext_sad_calculation_8x8_16x16_c(uint8_t *src, uint32_t src_stride, uint8_t *ref,
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,
     uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8,
-    uint32_t *p_best_mv16x16, uint32_t mv, uint32_t *p_sad16x16,
-    uint32_t *p_sad8x8, bool sub_sad);
+    uint32_t *p_best_mv16x16, uint32_t mv, uint32_t *p_sad16x16, bool sub_sad);
 RTCD_EXTERN void(*svt_ext_sad_calculation_32x32_64x64)(uint32_t *p_sad16x16, uint32_t *p_best_sad_32x32, uint32_t *p_best_sad_64x64, uint32_t *p_best_mv32x32, uint32_t *p_best_mv64x64, uint32_t mv);
 void svt_ext_sad_calculation_32x32_64x64_c(uint32_t *p_sad16x16, uint32_t *p_best_sad_32x32,
     uint32_t *p_best_sad_64x64, uint32_t *p_best_mv32x32,
@@ -1009,13 +1008,13 @@ void svt_ext_sad_calculation_8x8_16x16_neon(uint8_t *src, uint32_t src_stride, u
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,
     uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8,
     uint32_t *p_best_mv16x16, uint32_t mv,
-    uint32_t *p_sad16x16, uint32_t *p_sad8x8,
+    uint32_t *p_sad16x16,
     bool sub_sad);
 void svt_ext_sad_calculation_8x8_16x16_neon_dotprod(uint8_t *src, uint32_t src_stride, uint8_t *ref,
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,
     uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8,
     uint32_t *p_best_mv16x16, uint32_t mv,
-    uint32_t *p_sad16x16, uint32_t *p_sad8x8,
+    uint32_t *p_sad16x16,
     bool sub_sad);
 
 
@@ -2314,14 +2313,14 @@ void svt_ext_sad_calculation_8x8_16x16_avx2_intrin(uint8_t *src, uint32_t src_st
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,
     uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8,
     uint32_t *p_best_mv16x16, uint32_t mv,
-    uint32_t *p_sad16x16, uint32_t *p_sad8x8,
+    uint32_t *p_sad16x16,
     bool sub_sad);
 
 void svt_ext_sad_calculation_8x8_16x16_sse4_1_intrin(uint8_t *src, uint32_t src_stride, uint8_t *ref,
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,
     uint32_t *p_best_sad_16x16, uint32_t *p_best_mv8x8,
     uint32_t *p_best_mv16x16, uint32_t mv,
-    uint32_t *p_sad16x16, uint32_t *p_sad8x8,
+    uint32_t *p_sad16x16,
     bool sub_sad);
 
 void svt_ext_sad_calculation_32x32_64x64_sse4_intrin(uint32_t *p_sad16x16, uint32_t *p_best_sad_32x32,

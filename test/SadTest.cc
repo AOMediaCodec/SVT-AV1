@@ -27,6 +27,10 @@
  * @author Cidana-Ryan, Cidana-Wenyao, Cidana-Ivy
  *
  ******************************************************************************/
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
 #include <array>
 #include <iostream>
 #include <math.h>
@@ -1201,7 +1205,7 @@ typedef void (*svt_ext_sad_calculation_8x8_16x16_fn)(
     uint8_t *src, uint32_t src_stride, uint8_t *ref, uint32_t ref_stride,
     uint32_t *p_best_sad_8x8, uint32_t *p_best_sad_16x16,
     uint32_t *p_best_mv8x8, uint32_t *p_best_mv16x16, uint32_t mv,
-    uint32_t *p_sad16x16, uint32_t *p_sad8x8, bool sub_sad);
+    uint32_t *p_sad16x16, bool sub_sad);
 
 typedef std::tuple<TestPattern, SADPattern,
                    svt_ext_sad_calculation_8x8_16x16_fn>
@@ -1233,11 +1237,9 @@ class Extsad8x8_CalculationTest
             uint32_t best_mv8x8[2][4] = {{0}};
             uint32_t best_sad16x16[2], best_mv16x16[2] = {0};
             uint32_t sad16x16[2];
-            uint32_t sad_8x8[2][4];
             fill_buf_with_value(&best_sad8x8[0][0], 2 * 4, BEST_SAD_MAX);
             fill_buf_with_value(&best_sad16x16[0], 2, UINT_MAX);
             fill_buf_with_value(&sad16x16[0], 2, UINT_MAX);
-            fill_buf_with_value(&sad_8x8[0][0], 2 * 4, UINT_MAX);
 
             prepare_data();
 
@@ -1251,7 +1253,6 @@ class Extsad8x8_CalculationTest
                                                 &best_mv16x16[0],
                                                 mv,
                                                 &sad16x16[0],
-                                                sad_8x8[0],
                                                 sub_sad);
 
             test_func_(src_aligned_,
@@ -1264,7 +1265,6 @@ class Extsad8x8_CalculationTest
                        &best_mv16x16[1],
                        mv,
                        &sad16x16[1],
-                       sad_8x8[1],
                        sub_sad);
 
             EXPECT_EQ(
@@ -1278,8 +1278,6 @@ class Extsad8x8_CalculationTest
                 << "compare best_sad16x16 error sub_sad " << sub_sad;
             EXPECT_EQ(best_mv16x16[0], best_mv16x16[1])
                 << "compare best_mv16x16 error sub_sad " << sub_sad;
-            EXPECT_EQ(0, memcmp(sad_8x8[0], sad_8x8[1], sizeof(sad_8x8[0])))
-                << "compare sad_8x8 error sub_sad " << sub_sad;
             EXPECT_EQ(sad16x16[0], sad16x16[1])
                 << "compare sad16x16 error sub_sad " << sub_sad;
         }
@@ -1296,6 +1294,80 @@ class Extsad8x8_CalculationTest
 TEST_P(Extsad8x8_CalculationTest, check_sad8x8) {
     check_sad8x8();
 }
+
+TEST_P(Extsad8x8_CalculationTest, pixel_sums_and_existing_best) {
+    SVTRandom rnd(0, 255);
+    for (bool sub_sad : {false, true}) {
+        for (int pattern = 0; pattern < 3; ++pattern) {
+            for (int offset : {0, 1, 7}) {
+                const uint32_t src_stride = 37, ref_stride = 43;
+                uint8_t src[16 * 37 + 7], ref[16 * 43 + 7];
+                for (auto &sample : src)
+                    sample = pattern == 0   ? 0
+                             : pattern == 1 ? 255
+                                            : rnd.random();
+                for (auto &sample : ref)
+                    sample = pattern == 2 ? rnd.random() : 0;
+                uint32_t expected8[4] = {}, expected16 = 0;
+                for (int y = 0; y < 16; y += sub_sad ? 2 : 1) {
+                    for (int x = 0; x < 16; ++x) {
+                        expected8[2 * (y / 8) + x / 8] +=
+                            abs(int(src[offset + y * src_stride + x]) -
+                                int(ref[offset + y * ref_stride + x])) *
+                            (sub_sad ? 2 : 1);
+                    }
+                }
+                for (auto sad : expected8)
+                    expected16 += sad;
+                for (int state = 0; state < 3; ++state) {
+                    SCOPED_TRACE(::testing::Message()
+                                 << sub_sad << ":" << pattern << ":" << offset
+                                 << ":" << state);
+                    uint32_t best8[4], mv8[4], initial8[4];
+                    const uint32_t mv = 0xffff8000, old_mv = 0x12345678;
+                    for (int block = 0; block < 4; ++block) {
+                        const int mode = (state + block) % 3;
+                        initial8[block] = best8[block] =
+                            mode == 0   ? BEST_SAD_MAX
+                            : mode == 1 ? expected8[block]
+                                        : 0;
+                        mv8[block] = old_mv;
+                    }
+                    const uint32_t initial16 = state == 0   ? UINT_MAX
+                                               : state == 1 ? expected16
+                                                            : 0;
+                    uint32_t best16 = initial16, mv16 = old_mv,
+                             sum16 = UINT_MAX;
+                    test_func_(src + offset,
+                               src_stride,
+                               ref + offset,
+                               ref_stride,
+                               best8,
+                               &best16,
+                               mv8,
+                               &mv16,
+                               mv,
+                               &sum16,
+                               sub_sad);
+                    EXPECT_EQ(expected16, sum16);
+                    for (int block = 0; block < 4; ++block) {
+                        const bool update = expected8[block] < initial8[block];
+                        EXPECT_EQ(update ? expected8[block] : initial8[block],
+                                  best8[block]);
+                        EXPECT_EQ(update ? mv : old_mv, mv8[block]);
+                    }
+                    EXPECT_EQ(std::min(expected16, initial16), best16);
+                    EXPECT_EQ(expected16 < initial16 ? mv : old_mv, mv16);
+                }
+            }
+        }
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    C, Extsad8x8_CalculationTest,
+    ::testing::Combine(::testing::Values(RANDOM), ::testing::Values(BUF_RANDOM),
+                       ::testing::Values(svt_ext_sad_calculation_8x8_16x16_c)));
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(

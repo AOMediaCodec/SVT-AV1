@@ -29,7 +29,7 @@
 void svt_ext_sad_calculation_8x8_16x16_avx2_intrin(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
                                                    uint32_t* p_best_sad_8x8, uint32_t* p_best_sad_16x16,
                                                    uint32_t* p_best_mv8x8, uint32_t* p_best_mv16x16, uint32_t mv,
-                                                   uint32_t* p_sad16x16, uint32_t* p_sad8x8, bool sub_sad) {
+                                                   uint32_t* p_sad16x16, bool sub_sad) {
     __m128i xmm_sad16x16, xmm_sad16x16_total, sad8x8_0_3;
     __m128i sad8x8_less_than_bitmask, best_mv8x8;
     __m128i best_sad8x8, xmm_best_sad8x8, xmm_best_mv8x8;
@@ -89,7 +89,6 @@ void svt_ext_sad_calculation_8x8_16x16_avx2_intrin(uint8_t* src, uint32_t src_st
     }
 
     sad8x8_0_3 = _mm_packs_epi32(_mm256_castsi256_si128(sad8x8_0_3_256), _mm256_extracti128_si256(sad8x8_0_3_256, 1));
-    _mm_storeu_si128((__m128i*)p_sad8x8, sad8x8_0_3);
 
     xmm_best_sad8x8 = _mm_loadu_si128((__m128i const*)p_best_sad_8x8);
     xmm_best_mv8x8  = _mm_loadu_si128((__m128i const*)p_best_mv8x8);
