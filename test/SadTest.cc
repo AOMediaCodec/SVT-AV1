@@ -1287,7 +1287,7 @@ INSTANTIATE_TEST_SUITE_P(
 typedef void (*svt_ext_sad_calculation_32x32_64x64_fn)(
     uint32_t *p_sad16x16, uint32_t *p_best_sad_32x32,
     uint32_t *p_best_sad_64x64, uint32_t *p_best_mv32x32,
-    uint32_t *p_best_mv64x64, uint32_t mv, uint32_t *p_sad32x32);
+    uint32_t *p_best_mv64x64, uint32_t mv);
 
 typedef std::tuple<TestPattern, SADPattern,
                    svt_ext_sad_calculation_32x32_64x64_fn>
@@ -1313,10 +1313,8 @@ class Extsad32x32_CalculationTest
             uint32_t best_sad32x32[2][4];
             uint32_t best_mv32x32[2][4] = {{0}};
             uint32_t best_sad64x64[2], best_mv64x64[2] = {0};
-            uint32_t sad_32x32[2][4];
             fill_buf_with_value(&best_sad32x32[0][0], 2 * 4, BEST_SAD_MAX);
             fill_buf_with_value(&best_sad64x64[0], 2, UINT_MAX);
-            fill_buf_with_value(&sad_32x32[0][0], 2 * 4, UINT_MAX);
 
             prepare_sad_data_32b();
 
@@ -1325,16 +1323,14 @@ class Extsad32x32_CalculationTest
                                                   &best_sad64x64[0],
                                                   best_mv32x32[0],
                                                   &best_mv64x64[0],
-                                                  mv,
-                                                  sad_32x32[0]);
+                                                  mv);
 
             test_func_(*sad16x16_32b.data(),
                        best_sad32x32[1],
                        &best_sad64x64[1],
                        best_mv32x32[1],
                        &best_mv64x64[1],
-                       mv,
-                       sad_32x32[1]);
+                       mv);
 
             EXPECT_EQ(0,
                       memcmp(best_sad32x32[0],
@@ -1350,9 +1346,6 @@ class Extsad32x32_CalculationTest
                 << "compare best_sad64x64 error";
             EXPECT_EQ(best_mv64x64[0], best_mv64x64[1])
                 << "compare best_mv64x64 error";
-            EXPECT_EQ(0,
-                      memcmp(sad_32x32[0], sad_32x32[1], sizeof(sad_32x32[0])))
-                << "compare sad_32x32 error";
         }
     }
 
