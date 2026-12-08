@@ -349,14 +349,14 @@ the best SAD+MV
 *******************************************/
 void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
                                                  uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                 uint32_t* p_best_mv64x64, uint32_t mv, uint32_t p_sad32x32[4][8]) {
+                                                 uint32_t* p_best_mv64x64, uint32_t mv) {
     uint32_t search_index;
     int16_t  x_mv, y_mv;
     for (search_index = 0; search_index < 8; search_index++) {
         uint32_t sad32x32_0, sad32x32_1, sad32x32_2, sad32x32_3, sad64x64;
 
-        p_sad32x32[0][search_index] = sad32x32_0 = p_sad16x16[0][search_index] + p_sad16x16[1][search_index] +
-            p_sad16x16[2][search_index] + p_sad16x16[3][search_index];
+        sad32x32_0 = p_sad16x16[0][search_index] + p_sad16x16[1][search_index] + p_sad16x16[2][search_index] +
+            p_sad16x16[3][search_index];
         if (sad32x32_0 < p_best_sad_32x32[0]) {
             p_best_sad_32x32[0] = sad32x32_0;
             x_mv                = _MVXT(mv) + (int16_t)search_index;
@@ -364,8 +364,8 @@ void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8
             p_best_mv32x32[0]   = ((uint32_t)y_mv << 16) | ((uint16_t)x_mv);
         }
 
-        p_sad32x32[1][search_index] = sad32x32_1 = p_sad16x16[4][search_index] + p_sad16x16[5][search_index] +
-            p_sad16x16[6][search_index] + p_sad16x16[7][search_index];
+        sad32x32_1 = p_sad16x16[4][search_index] + p_sad16x16[5][search_index] + p_sad16x16[6][search_index] +
+            p_sad16x16[7][search_index];
         if (sad32x32_1 < p_best_sad_32x32[1]) {
             p_best_sad_32x32[1] = sad32x32_1;
             x_mv                = _MVXT(mv) + (int16_t)search_index;
@@ -373,8 +373,8 @@ void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8
             p_best_mv32x32[1]   = ((uint32_t)y_mv << 16) | ((uint16_t)x_mv);
         }
 
-        p_sad32x32[2][search_index] = sad32x32_2 = p_sad16x16[8][search_index] + p_sad16x16[9][search_index] +
-            p_sad16x16[10][search_index] + p_sad16x16[11][search_index];
+        sad32x32_2 = p_sad16x16[8][search_index] + p_sad16x16[9][search_index] + p_sad16x16[10][search_index] +
+            p_sad16x16[11][search_index];
         if (sad32x32_2 < p_best_sad_32x32[2]) {
             p_best_sad_32x32[2] = sad32x32_2;
             x_mv                = _MVXT(mv) + (int16_t)search_index;
@@ -382,8 +382,8 @@ void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8
             p_best_mv32x32[2]   = ((uint32_t)y_mv << 16) | ((uint16_t)x_mv);
         }
 
-        p_sad32x32[3][search_index] = sad32x32_3 = p_sad16x16[12][search_index] + p_sad16x16[13][search_index] +
-            p_sad16x16[14][search_index] + p_sad16x16[15][search_index];
+        sad32x32_3 = p_sad16x16[12][search_index] + p_sad16x16[13][search_index] + p_sad16x16[14][search_index] +
+            p_sad16x16[15][search_index];
         if (sad32x32_3 < p_best_sad_32x32[3]) {
             p_best_sad_32x32[3] = sad32x32_3;
             x_mv                = _MVXT(mv) + (int16_t)search_index;
@@ -466,8 +466,7 @@ static void open_loop_me_get_eight_search_point_results_block(
                                               me_ctx->p_best_sad_64x64,
                                               me_ctx->p_best_mv32x32,
                                               me_ctx->p_best_mv64x64,
-                                              curr_mv,
-                                              me_ctx->p_eight_sad32x32);
+                                              curr_mv);
 }
 
 /*******************************************
