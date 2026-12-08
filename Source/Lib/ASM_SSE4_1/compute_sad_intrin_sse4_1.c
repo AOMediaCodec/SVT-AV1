@@ -29,7 +29,7 @@
 
 void svt_ext_sad_calculation_32x32_64x64_sse4_intrin(uint32_t* p_sad16x16, uint32_t* p_best_sad_32x32,
                                                      uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                     uint32_t* p_best_mv64x64, uint32_t mv, uint32_t* p_sad32x32) {
+                                                     uint32_t* p_best_mv64x64, uint32_t mv) {
     __m128i xmm_n1, sad32x32_greater_than_bitmask, sad32x32_less_than_or_eq_bitmask, best_sad32x32, best_mv_32x32,
         xmm_mv;
     __m128i sad_16x16_0_7_lo, sad_16x16_0_7_hi, sad_16x16_8_15_lo, sad_16x16_8_15_hi, xmm_sad64x64, xmm_sad64x64_total,
@@ -48,11 +48,6 @@ void svt_ext_sad_calculation_32x32_64x64_sse4_intrin(uint32_t* p_sad16x16, uint3
                                                _mm_unpackhi_epi64(sad_16x16_0_7_lo, sad_16x16_8_15_lo)),
                                  _mm_add_epi32(_mm_unpacklo_epi64(sad_16x16_0_7_hi, sad_16x16_8_15_hi),
                                                _mm_unpackhi_epi64(sad_16x16_0_7_hi, sad_16x16_8_15_hi)));
-
-    p_sad32x32[0] = _mm_extract_epi32(xmm_sad64x64, 0);
-    p_sad32x32[1] = _mm_extract_epi32(xmm_sad64x64, 1);
-    p_sad32x32[2] = _mm_extract_epi32(xmm_sad64x64, 2);
-    p_sad32x32[3] = _mm_extract_epi32(xmm_sad64x64, 3);
 
     xmm_sad64x64_total = _mm_add_epi32(_mm_srli_si128(xmm_sad64x64, 8), xmm_sad64x64);
 

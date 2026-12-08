@@ -162,29 +162,28 @@ and check if there is improvment, if yes keep
 the best SAD+MV
 *******************************************/
 void svt_ext_sad_calculation_32x32_64x64_c(uint32_t* p_sad16x16, uint32_t* p_best_sad_32x32, uint32_t* p_best_sad_64x64,
-                                           uint32_t* p_best_mv32x32, uint32_t* p_best_mv64x64, uint32_t mv,
-                                           uint32_t* p_sad32x32) {
+                                           uint32_t* p_best_mv32x32, uint32_t* p_best_mv64x64, uint32_t mv) {
     uint32_t sad32x32_0, sad32x32_1, sad32x32_2, sad32x32_3, sad64x64;
 
-    p_sad32x32[0] = sad32x32_0 = p_sad16x16[0] + p_sad16x16[1] + p_sad16x16[2] + p_sad16x16[3];
+    sad32x32_0 = p_sad16x16[0] + p_sad16x16[1] + p_sad16x16[2] + p_sad16x16[3];
     if (sad32x32_0 < p_best_sad_32x32[0]) {
         p_best_sad_32x32[0] = sad32x32_0;
         p_best_mv32x32[0]   = mv;
     }
 
-    p_sad32x32[1] = sad32x32_1 = p_sad16x16[4] + p_sad16x16[5] + p_sad16x16[6] + p_sad16x16[7];
+    sad32x32_1 = p_sad16x16[4] + p_sad16x16[5] + p_sad16x16[6] + p_sad16x16[7];
     if (sad32x32_1 < p_best_sad_32x32[1]) {
         p_best_sad_32x32[1] = sad32x32_1;
         p_best_mv32x32[1]   = mv;
     }
 
-    p_sad32x32[2] = sad32x32_2 = p_sad16x16[8] + p_sad16x16[9] + p_sad16x16[10] + p_sad16x16[11];
+    sad32x32_2 = p_sad16x16[8] + p_sad16x16[9] + p_sad16x16[10] + p_sad16x16[11];
     if (sad32x32_2 < p_best_sad_32x32[2]) {
         p_best_sad_32x32[2] = sad32x32_2;
         p_best_mv32x32[2]   = mv;
     }
 
-    p_sad32x32[3] = sad32x32_3 = p_sad16x16[12] + p_sad16x16[13] + p_sad16x16[14] + p_sad16x16[15];
+    sad32x32_3 = p_sad16x16[12] + p_sad16x16[13] + p_sad16x16[14] + p_sad16x16[15];
     if (sad32x32_3 < p_best_sad_32x32[3]) {
         p_best_sad_32x32[3] = sad32x32_3;
         p_best_mv32x32[3]   = mv;
@@ -510,7 +509,6 @@ static void open_loop_me_get_search_point_results_block(
     uint32_t* p_best_mv16x16        = me_ctx->p_best_mv16x16;
     uint32_t* p_best_mv32x32        = me_ctx->p_best_mv32x32;
     uint32_t* p_best_mv64x64        = me_ctx->p_best_mv64x64;
-    uint32_t* p_sad32x32            = me_ctx->p_sad32x32;
     uint32_t* p_sad16x16            = me_ctx->p_sad16x16;
     uint32_t* p_sad8x8              = me_ctx->p_sad8x8;
 
@@ -767,7 +765,7 @@ static void open_loop_me_get_search_point_results_block(
                                       sub_sad);
 
     svt_ext_sad_calculation_32x32_64x64(
-        p_sad16x16, p_best_sad_32x32, p_best_sad_64x64, p_best_mv32x32, p_best_mv64x64, curr_mv, &p_sad32x32[0]);
+        p_sad16x16, p_best_sad_32x32, p_best_sad_64x64, p_best_mv32x32, p_best_mv64x64, curr_mv);
 }
 
 /*******************************************
