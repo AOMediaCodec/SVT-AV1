@@ -143,8 +143,7 @@ void svt_ext_all_sad_calculation_8x8_16x16_neon_dotprod(uint8_t* src, uint32_t s
                                                         uint32_t ref_stride, uint32_t mv, uint32_t* p_best_sad_8x8,
                                                         uint32_t* p_best_sad_16x16, uint32_t* p_best_mv8x8,
                                                         uint32_t* p_best_mv16x16, uint32_t p_eight_sad16x16[16][8],
-                                                        uint32_t p_eight_sad8x8[64][8], bool sub_sad) {
-    (void)p_eight_sad8x8;
+                                                        bool sub_sad) {
     static const char offsets[16] = {0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15};
 
     // Successive calls slide ref by +8 columns over the same rows, so only the second cache line of each row
