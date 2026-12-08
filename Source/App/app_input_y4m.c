@@ -223,11 +223,13 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
     cfg->config.source_height          = (uint32_t)height;
     cfg->config.frame_rate_numerator   = (uint32_t)fr_n;
     cfg->config.frame_rate_denominator = (uint32_t)fr_d;
-    cfg->config.encoder_bit_depth      = bitdepth;
-    cfg->mmap.y4m_seq_hdr              = ftell(cfg->input_file);
+    cfg->input_bit_depth               = bitdepth;
+    if (cfg->output_bit_depth == 0) {
+        cfg->config.encoder_bit_depth = bitdepth;
+    }
+    cfg->mmap.y4m_seq_hdr = ftell(cfg->input_file);
 
-    /* TODO: when implemented, need to set input bit depth
-        (instead of the encoder bit depth) and chroma format */
+    /* TODO: when implemented, need to set chroma format */
 
     if (strcmp("420", chroma)) {
         fprintf(cfg->error_log_file,
