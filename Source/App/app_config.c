@@ -145,6 +145,7 @@
 #define PRESET_TOKEN "--preset"
 #define QP_FILE_NEW_TOKEN "--qpfile"
 #define INPUT_DEPTH_TOKEN "--input-depth"
+#define OUTPUT_DEPTH_TOKEN "--output-depth"
 #define KEYINT_TOKEN "--keyint"
 #define LOOKAHEAD_NEW_TOKEN "--lookahead"
 #define SVTAV1_PARAMS "--svtav1-params"
@@ -680,6 +681,39 @@ static EbErrorType set_injector_frame_rate(EbConfig* cfg, const char* token, con
     return str_to_uint(token, value, &cfg->injector_frame_rate);
 }
 
+static EbErrorType set_input_bit_depth(EbConfig* cfg, const char* token, const char* value) {
+    uint32_t    val = 0;
+    EbErrorType err = str_to_uint(token, value, &val);
+    if (err != EB_ErrorNone) {
+        return err;
+    }
+    if (val != 8 && val != 10) {
+        return validate_error(EB_ErrorBadParameter, token, value);
+    }
+    cfg->input_bit_depth = val;
+    if (cfg->output_bit_depth == 0) {
+        cfg->config.encoder_bit_depth = val;
+    }
+    return EB_ErrorNone;
+}
+
+static EbErrorType set_output_bit_depth(EbConfig* cfg, const char* token, const char* value) {
+    uint32_t    val = 0;
+    EbErrorType err = str_to_uint(token, value, &val);
+    if (err != EB_ErrorNone) {
+        return err;
+    }
+    if (val != 8 && val != 10) {
+        return validate_error(EB_ErrorBadParameter, token, value);
+    }
+    if (cfg->input_bit_depth == 0) {
+        cfg->input_bit_depth = cfg->config.encoder_bit_depth;
+    }
+    cfg->output_bit_depth         = val;
+    cfg->config.encoder_bit_depth = val;
+    return EB_ErrorNone;
+}
+
 static EbErrorType set_cfg_generic_token(EbConfig* cfg, const char* token, const char* value) {
     if (!strncmp(token, "--", 2)) {
         token += 2;
@@ -781,7 +815,8 @@ ConfigDescription config_entry_global_options[] = {
      "2.0-7.3]"},
     {FRAME_RATE_NUMERATOR_TOKEN, "Input video frame rate numerator, default is 60000 [0-2^32-1]"},
     {FRAME_RATE_DENOMINATOR_TOKEN, "Input video frame rate denominator, default is 1000 [0-2^32-1]"},
-    {INPUT_DEPTH_TOKEN, "Input video file and output bitstream bit-depth, default is 8 [8, 10]"},
+    {INPUT_DEPTH_TOKEN, "Input video file bit-depth, default is 8 [8, 10]"},
+    {OUTPUT_DEPTH_TOKEN, "Output bitstream bit-depth, defaults to input bit-depth [8, 10]"},
     // Latency
     {INJECTOR_TOKEN, "Inject pictures to the library at defined frame rate, default is 0 [0-1]"},
     {INJECTOR_FRAMERATE_TOKEN, "Set injector frame rate, only applicable with `--inj 1`, default is 60 [0-240]"},
@@ -1108,7 +1143,8 @@ ConfigEntry config_entry[] = {
     {FRAME_RATE_DENOMINATOR_TOKEN, "FrameRateDenominator", set_cfg_generic_token},
 
     //   Bit depth tokens
-    {INPUT_DEPTH_TOKEN, "EncoderBitDepth", set_cfg_generic_token},
+    {INPUT_DEPTH_TOKEN, "EncoderBitDepth", set_input_bit_depth},
+    {OUTPUT_DEPTH_TOKEN, "OutputBitDepth", set_output_bit_depth},
 
     //   Latency
     {INJECTOR_TOKEN, "Injector", set_injector},
@@ -1705,6 +1741,11 @@ static EbErrorType app_verify_config(EbConfig* app_cfg) {
         return_error = EB_ErrorBadParameter;
     }
 
+    if (app_cfg->input_bit_depth != 8 && app_cfg->input_bit_depth != 10) {
+        fprintf(app_cfg->error_log_file, "Error: Invalid input bit depth (%u)\n", app_cfg->input_bit_depth);
+        return_error = EB_ErrorBadParameter;
+    }
+
     return return_error;
 }
 
@@ -2201,7 +2242,7 @@ int32_t compute_frames_to_be_encoded(EbConfig* app_cfg) {
     }
     frame_size = app_cfg->input_padded_width * app_cfg->input_padded_height; // Luma
     frame_size += 2 * (frame_size >> (3 - app_cfg->config.encoder_color_format)); // Add Chroma
-    frame_size = frame_size << ((app_cfg->config.encoder_bit_depth == 10) ? 1 : 0);
+    frame_size = frame_size << ((app_cfg->input_bit_depth == 10) ? 1 : 0);
 
     if (frame_size == 0) {
         return -1;
@@ -2389,6 +2430,15 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
             free(config_strings);
             return EB_ErrorBadParameter;
         }
+    }
+
+    if (channel->app_cfg->input_bit_depth == 0) {
+        channel->app_cfg->input_bit_depth = channel->app_cfg->config.encoder_bit_depth;
+    }
+    if (channel->app_cfg->output_bit_depth != 0) {
+        channel->app_cfg->config.encoder_bit_depth = channel->app_cfg->output_bit_depth;
+    } else {
+        channel->app_cfg->config.encoder_bit_depth = channel->app_cfg->input_bit_depth;
     }
 
 #if CONFIG_ENABLE_FILM_GRAIN

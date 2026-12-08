@@ -157,6 +157,8 @@ typedef struct EbConfig {
 
     uint32_t input_padded_width;
     uint32_t input_padded_height;
+    uint32_t input_bit_depth;
+    uint32_t output_bit_depth;
     // -1 indicates unknown (auto-detect at earliest opportunity)
     // auto-detect is performed on load for files and at end of stream for pipes
     int64_t frames_to_be_encoded;
@@ -197,6 +199,7 @@ typedef struct EbConfig {
     // Buffer Pools
     EbBufferHeaderType* input_buffer_pool;
     EbBufferHeaderType* recon_buffer;
+    EbSvtIOFormat       conversion_buffer;
 
     FILE*         roi_map_file;
     SvtAv1RoiMap* roi_map;

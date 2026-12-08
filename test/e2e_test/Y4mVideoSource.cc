@@ -62,7 +62,7 @@ EbErrorType Y4MVideoSource::parse_file_info() {
 
     width_ = cfg.config.source_width;
     height_ = cfg.config.source_height;
-    bit_depth_ = cfg.config.encoder_bit_depth;
+    bit_depth_ = cfg.input_bit_depth;
 
     // y4m video source use the color format type from test vector param for
     // "read_y4m_header" does not output color format info
