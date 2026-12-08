@@ -823,8 +823,7 @@ uint32_t svt_nxm_sad_kernel_helper_neon(const uint8_t* src, uint32_t src_stride,
     return res;
 }
 
-static inline void compute_4sad_neon(const uint32_t p_sad16x16[4][8], uint32_t* p_sad32x32, uint32x4_t* sad0,
-                                     uint32x4_t* sad1) {
+static inline void compute_4sad_neon(const uint32_t p_sad16x16[4][8], uint32x4_t* sad0, uint32x4_t* sad1) {
     uint32x4_t tmp0 = vaddq_u32(vld1q_u32(p_sad16x16[0]), vld1q_u32(p_sad16x16[1]));
     uint32x4_t tmp1 = vaddq_u32(vld1q_u32(p_sad16x16[2]), vld1q_u32(p_sad16x16[3]));
     *sad0           = vaddq_u32(tmp0, tmp1);
@@ -832,8 +831,6 @@ static inline void compute_4sad_neon(const uint32_t p_sad16x16[4][8], uint32_t* 
     tmp0  = vaddq_u32(vld1q_u32(p_sad16x16[0] + 4), vld1q_u32(p_sad16x16[1] + 4));
     tmp1  = vaddq_u32(vld1q_u32(p_sad16x16[2] + 4), vld1q_u32(p_sad16x16[3] + 4));
     *sad1 = vaddq_u32(tmp0, tmp1);
-
-    store_u32_4x2(p_sad32x32, 4, *sad0, *sad1);
 }
 
 // Takes the first minimum of the SADs at the 8 search positions mv + 0..7 (lo: 0-3, hi: 4-7) if it beats the best.
@@ -849,10 +846,10 @@ static inline void update_best_of_eight(uint32x4_t lo, uint32x4_t hi, uint32_t m
 
 void svt_ext_eight_sad_calculation_32x32_64x64_neon(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
                                                     uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                    uint32_t* p_best_mv64x64, uint32_t mv, uint32_t p_sad32x32[4][8]) {
+                                                    uint32_t* p_best_mv64x64, uint32_t mv) {
     uint32x4_t sad32_lo[4], sad32_hi[4];
     for (int i = 0; i < 4; i++) {
-        compute_4sad_neon(&p_sad16x16[4 * i], &p_sad32x32[i][0], &sad32_lo[i], &sad32_hi[i]);
+        compute_4sad_neon(&p_sad16x16[4 * i], &sad32_lo[i], &sad32_hi[i]);
         update_best_of_eight(sad32_lo[i], sad32_hi[i], mv, &p_best_sad_32x32[i], &p_best_mv32x32[i]);
     }
     const uint32x4_t sad64_lo = vaddq_u32(vaddq_u32(sad32_lo[0], sad32_lo[1]), vaddq_u32(sad32_lo[2], sad32_lo[3]));

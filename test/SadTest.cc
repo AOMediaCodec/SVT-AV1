@@ -1010,7 +1010,7 @@ TEST_F(ExtAllSadSpeedTest, DISABLED_ExtAllSadSpeedTest) {
 typedef void (*svt_ext_eight_sad_calculation_32x32_64x64_fn)(
     const uint32_t p_sad16x16[16][8], uint32_t *p_best_sad_32x32,
     uint32_t *p_best_sad_64x64, uint32_t *p_best_mv32x32,
-    uint32_t *p_best_mv64x64, uint32_t mv, uint32_t p_sad32x32[4][8]);
+    uint32_t *p_best_mv64x64, uint32_t mv);
 
 typedef std::tuple<TestPattern, SADPattern,
                    svt_ext_eight_sad_calculation_32x32_64x64_fn>
@@ -1037,10 +1037,8 @@ class Allsad32x32_CalculationTest
             uint32_t best_sad64x64[2];
             uint32_t best_mv32x32[2][4] = {{0}};
             uint32_t best_mv64x64[2] = {0};
-            uint32_t sad_32x32[2][4][8];
             fill_buf_with_value(&best_sad32x32[0][0], 2 * 4, UINT_MAX);
             fill_buf_with_value(&best_sad64x64[0], 2, UINT_MAX);
-            fill_buf_with_value(&sad_32x32[0][0][0], 2 * 4 * 8, UINT_MAX);
 
             prepare_sad_data_32b();
 
@@ -1049,16 +1047,14 @@ class Allsad32x32_CalculationTest
                                                         &best_sad64x64[0],
                                                         best_mv32x32[0],
                                                         &best_mv64x64[0],
-                                                        mv,
-                                                        sad_32x32[0]);
+                                                        mv);
 
             test_func_(sad16x16_32b.data(),
                        best_sad32x32[1],
                        &best_sad64x64[1],
                        best_mv32x32[1],
                        &best_mv64x64[1],
-                       mv,
-                       sad_32x32[1]);
+                       mv);
 
             EXPECT_EQ(0,
                       memcmp(best_sad32x32[0],
@@ -1074,9 +1070,6 @@ class Allsad32x32_CalculationTest
                 << "compare best_sad64x64 error";
             EXPECT_EQ(best_mv64x64[0], best_mv64x64[1])
                 << "compare best_mv64x64 error";
-            EXPECT_EQ(0,
-                      memcmp(sad_32x32[0], sad_32x32[1], sizeof(sad_32x32[0])))
-                << "compare sad_32x32 error";
         }
     }
 
@@ -1092,6 +1085,74 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Allsad32x32_CalculationTest);
 TEST_P(Allsad32x32_CalculationTest, check_sad32x32) {
     check_sad();
 }
+
+TEST_P(Allsad32x32_CalculationTest, extrema_ties_and_mv_wrap) {
+    for (int winner = 0; winner < 8; ++winner) {
+        for (uint32_t low : {0u, 65279u, 65280u}) {
+            for (uint32_t mv : {0x1234fffcu, 0xffff7ffcu}) {
+                for (int state = 0; state < 3; ++state) {
+                    SCOPED_TRACE(::testing::Message()
+                                 << winner << ":" << low << ":" << mv << ":"
+                                 << state);
+                    uint32_t best32[4], mv32[4];
+                    uint32_t expected32[4], expected_mv32[4];
+                    uint32_t best64 = state == 0   ? UINT_MAX
+                                      : state == 1 ? 16 * low
+                                                   : 0;
+                    uint32_t mv64 = 0xa5a5a5a5;
+                    uint32_t expected64 = best64, expected_mv64 = mv64;
+                    for (int block = 0; block < 16; ++block) {
+                        for (int pos = 0; pos < 8; ++pos) {
+                            sad16x16_32b[block][pos] =
+                                pos == winner || pos == winner + 1 ? low
+                                                                   : 65280;
+                        }
+                    }
+                    for (int block = 0; block < 4; ++block) {
+                        best32[block] = expected32[block] =
+                            state == 0   ? UINT_MAX
+                            : state == 1 ? 4 * low
+                                         : 0;
+                        mv32[block] = expected_mv32[block] = 0xa5a5a5a5;
+                    }
+                    for (int pos = 0; pos < 8; ++pos) {
+                        const uint32_t candidate_mv =
+                            (mv & 0xffff0000) | ((mv + pos) & 0xffff);
+                        uint32_t sum64 = 0;
+                        for (int block = 0; block < 4; ++block) {
+                            uint32_t sum32 = 0;
+                            for (int child = 0; child < 4; ++child)
+                                sum32 += sad16x16_32b[4 * block + child][pos];
+                            sum64 += sum32;
+                            if (sum32 < expected32[block]) {
+                                expected32[block] = sum32;
+                                expected_mv32[block] = candidate_mv;
+                            }
+                        }
+                        if (sum64 < expected64) {
+                            expected64 = sum64;
+                            expected_mv64 = candidate_mv;
+                        }
+                    }
+                    test_func_(
+                        sad16x16_32b.data(), best32, &best64, mv32, &mv64, mv);
+                    for (int block = 0; block < 4; ++block) {
+                        EXPECT_EQ(expected32[block], best32[block]);
+                        EXPECT_EQ(expected_mv32[block], mv32[block]);
+                    }
+                    EXPECT_EQ(expected64, best64);
+                    EXPECT_EQ(expected_mv64, mv64);
+                }
+            }
+        }
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    C, Allsad32x32_CalculationTest,
+    ::testing::Combine(
+        ::testing::Values(RANDOM), ::testing::Values(BUF_RANDOM),
+        ::testing::Values(svt_ext_eight_sad_calculation_32x32_64x64_c)));
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
