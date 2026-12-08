@@ -99,55 +99,51 @@ the best SAD+MV
 *******************************************/
 void svt_ext_sad_calculation_8x8_16x16_c(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
                                          uint32_t* p_best_sad_8x8, uint32_t* p_best_sad_16x16, uint32_t* p_best_mv8x8,
-                                         uint32_t* p_best_mv16x16, uint32_t mv, uint32_t* p_sad16x16,
-                                         uint32_t* p_sad8x8, bool sub_sad) {
+                                         uint32_t* p_best_mv16x16, uint32_t mv, uint32_t* p_sad16x16, bool sub_sad) {
     uint32_t sad16x16;
+    uint32_t sad8x8[4];
 
     if (sub_sad) {
-        p_sad8x8[0] = (svt_aom_compute8x4_sad_kernel_c(
-                          src + 0 * src_stride + 0, 2 * src_stride, ref + 0 * ref_stride + 0, 2 * ref_stride))
+        sad8x8[0] = (svt_aom_compute8x4_sad_kernel_c(
+                        src + 0 * src_stride + 0, 2 * src_stride, ref + 0 * ref_stride + 0, 2 * ref_stride))
             << 1;
-        p_sad8x8[1] = (svt_aom_compute8x4_sad_kernel_c(
-                          src + 0 * src_stride + 8, 2 * src_stride, ref + 0 * ref_stride + 8, 2 * ref_stride))
+        sad8x8[1] = (svt_aom_compute8x4_sad_kernel_c(
+                        src + 0 * src_stride + 8, 2 * src_stride, ref + 0 * ref_stride + 8, 2 * ref_stride))
             << 1;
-        p_sad8x8[2] = (svt_aom_compute8x4_sad_kernel_c(
-                          src + 8 * src_stride + 0, 2 * src_stride, ref + 8 * ref_stride + 0, 2 * ref_stride))
+        sad8x8[2] = (svt_aom_compute8x4_sad_kernel_c(
+                        src + 8 * src_stride + 0, 2 * src_stride, ref + 8 * ref_stride + 0, 2 * ref_stride))
             << 1;
-        p_sad8x8[3] = (svt_aom_compute8x4_sad_kernel_c(
-                          src + 8 * src_stride + 8, 2 * src_stride, ref + 8 * ref_stride + 8, 2 * ref_stride))
+        sad8x8[3] = (svt_aom_compute8x4_sad_kernel_c(
+                        src + 8 * src_stride + 8, 2 * src_stride, ref + 8 * ref_stride + 8, 2 * ref_stride))
             << 1;
     } else {
-        p_sad8x8[0] = compute8x8_sad_kernel_c(
-            src + 0 * src_stride + 0, src_stride, ref + 0 * ref_stride + 0, ref_stride);
-        p_sad8x8[1] = compute8x8_sad_kernel_c(
-            src + 0 * src_stride + 8, src_stride, ref + 0 * ref_stride + 8, ref_stride);
-        p_sad8x8[2] = compute8x8_sad_kernel_c(
-            src + 8 * src_stride + 0, src_stride, ref + 8 * ref_stride + 0, ref_stride);
-        p_sad8x8[3] = compute8x8_sad_kernel_c(
-            src + 8 * src_stride + 8, src_stride, ref + 8 * ref_stride + 8, ref_stride);
+        sad8x8[0] = compute8x8_sad_kernel_c(src + 0 * src_stride + 0, src_stride, ref + 0 * ref_stride + 0, ref_stride);
+        sad8x8[1] = compute8x8_sad_kernel_c(src + 0 * src_stride + 8, src_stride, ref + 0 * ref_stride + 8, ref_stride);
+        sad8x8[2] = compute8x8_sad_kernel_c(src + 8 * src_stride + 0, src_stride, ref + 8 * ref_stride + 0, ref_stride);
+        sad8x8[3] = compute8x8_sad_kernel_c(src + 8 * src_stride + 8, src_stride, ref + 8 * ref_stride + 8, ref_stride);
     }
 
-    if (p_sad8x8[0] < p_best_sad_8x8[0]) {
-        p_best_sad_8x8[0] = (uint32_t)p_sad8x8[0];
+    if (sad8x8[0] < p_best_sad_8x8[0]) {
+        p_best_sad_8x8[0] = (uint32_t)sad8x8[0];
         p_best_mv8x8[0]   = mv;
     }
 
-    if (p_sad8x8[1] < p_best_sad_8x8[1]) {
-        p_best_sad_8x8[1] = (uint32_t)p_sad8x8[1];
+    if (sad8x8[1] < p_best_sad_8x8[1]) {
+        p_best_sad_8x8[1] = (uint32_t)sad8x8[1];
         p_best_mv8x8[1]   = mv;
     }
 
-    if (p_sad8x8[2] < p_best_sad_8x8[2]) {
-        p_best_sad_8x8[2] = (uint32_t)p_sad8x8[2];
+    if (sad8x8[2] < p_best_sad_8x8[2]) {
+        p_best_sad_8x8[2] = (uint32_t)sad8x8[2];
         p_best_mv8x8[2]   = mv;
     }
 
-    if (p_sad8x8[3] < p_best_sad_8x8[3]) {
-        p_best_sad_8x8[3] = (uint32_t)p_sad8x8[3];
+    if (sad8x8[3] < p_best_sad_8x8[3]) {
+        p_best_sad_8x8[3] = (uint32_t)sad8x8[3];
         p_best_mv8x8[3]   = mv;
     }
 
-    sad16x16 = p_sad8x8[0] + p_sad8x8[1] + p_sad8x8[2] + p_sad8x8[3];
+    sad16x16 = sad8x8[0] + sad8x8[1] + sad8x8[2] + sad8x8[3];
     if (sad16x16 < p_best_sad_16x16[0]) {
         p_best_sad_16x16[0] = (uint32_t)sad16x16;
         p_best_mv16x16[0]   = mv;
@@ -509,7 +505,6 @@ static void open_loop_me_get_search_point_results_block(
     uint32_t* p_best_mv32x32        = me_ctx->p_best_mv32x32;
     uint32_t* p_best_mv64x64        = me_ctx->p_best_mv64x64;
     uint32_t* p_sad16x16            = me_ctx->p_sad16x16;
-    uint32_t* p_sad8x8              = me_ctx->p_sad8x8;
 
     // TODO: block_index search_position_index could be removed
     const uint32_t src_stride = me_ctx->b64_src_stride;
@@ -529,7 +524,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[0],
                                       curr_mv,
                                       &p_sad16x16[0],
-                                      &p_sad8x8[0],
                                       sub_sad);
 
     //---- 16x16 : 1
@@ -545,7 +539,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[1],
                                       curr_mv,
                                       &p_sad16x16[1],
-                                      &p_sad8x8[4],
                                       sub_sad);
     //---- 16x16 : 4
     block_index           = block_index + 16;
@@ -561,7 +554,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[4],
                                       curr_mv,
                                       &p_sad16x16[4],
-                                      &p_sad8x8[16],
                                       sub_sad);
 
     //---- 16x16 : 5
@@ -577,7 +569,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[5],
                                       curr_mv,
                                       &p_sad16x16[5],
-                                      &p_sad8x8[20],
                                       sub_sad);
 
     //---- 16x16 : 2
@@ -593,7 +584,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[2],
                                       curr_mv,
                                       &p_sad16x16[2],
-                                      &p_sad8x8[8],
                                       sub_sad);
     //---- 16x16 : 3
     block_index           = block_index + 16;
@@ -608,7 +598,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[3],
                                       curr_mv,
                                       &p_sad16x16[3],
-                                      &p_sad8x8[12],
                                       sub_sad);
     //---- 16x16 : 6
     block_index           = block_index + 16;
@@ -623,7 +612,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[6],
                                       curr_mv,
                                       &p_sad16x16[6],
-                                      &p_sad8x8[24],
                                       sub_sad);
     //---- 16x16 : 7
     block_index           = block_index + 16;
@@ -638,7 +626,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[7],
                                       curr_mv,
                                       &p_sad16x16[7],
-                                      &p_sad8x8[28],
                                       sub_sad);
 
     //---- 16x16 : 8
@@ -654,7 +641,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[8],
                                       curr_mv,
                                       &p_sad16x16[8],
-                                      &p_sad8x8[32],
                                       sub_sad);
     //---- 16x16 : 9
     block_index           = block_index + 16;
@@ -669,7 +655,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[9],
                                       curr_mv,
                                       &p_sad16x16[9],
-                                      &p_sad8x8[36],
                                       sub_sad);
     //---- 16x16 : 12
     block_index           = block_index + 16;
@@ -684,7 +669,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[12],
                                       curr_mv,
                                       &p_sad16x16[12],
-                                      &p_sad8x8[48],
                                       sub_sad);
     //---- 16x16 : 13
     block_index           = block_index + 16;
@@ -699,7 +683,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[13],
                                       curr_mv,
                                       &p_sad16x16[13],
-                                      &p_sad8x8[52],
                                       sub_sad);
 
     //---- 16x16 : 10
@@ -715,7 +698,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[10],
                                       curr_mv,
                                       &p_sad16x16[10],
-                                      &p_sad8x8[40],
                                       sub_sad);
     //---- 16x16 : 11
     block_index           = block_index + 16;
@@ -730,7 +712,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[11],
                                       curr_mv,
                                       &p_sad16x16[11],
-                                      &p_sad8x8[44],
                                       sub_sad);
     //---- 16x16 : 14
     block_index           = block_index + 16;
@@ -745,7 +726,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[14],
                                       curr_mv,
                                       &p_sad16x16[14],
-                                      &p_sad8x8[56],
                                       sub_sad);
     //---- 16x16 : 15
     block_index           = block_index + 16;
@@ -760,7 +740,6 @@ static void open_loop_me_get_search_point_results_block(
                                       &p_best_mv16x16[15],
                                       curr_mv,
                                       &p_sad16x16[15],
-                                      &p_sad8x8[60],
                                       sub_sad);
 
     svt_ext_sad_calculation_32x32_64x64(
