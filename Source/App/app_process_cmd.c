@@ -681,40 +681,8 @@ static void free_private_data_list(void* node_head) {
     };
 }
 
-/* High bit-depth (>8-bit to >8-bit) upshift for eventual future 12-bit support.
-static void highbd_img_upshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                               EbColorFormat color_format, uint32_t input_shift) {
-    // Note the offset is 1 less than half.
-    const uint32_t offset         = input_shift > 0 ? (1U << (input_shift - 1)) - 1 : 0;
-    const uint8_t  subsampling_x  = color_format == EB_YUV444 ? 0 : 1;
-    const uint8_t  subsampling_y  = (color_format == EB_YUV444 || color_format == EB_YUV422) ? 0 : 1;
-    const int32_t  num_planes     = color_format == EB_YUV400 ? 1 : 3;
-    const uint8_t* src_planes[3]  = {src->luma, src->cb, src->cr};
-    uint8_t*       dst_planes[3]  = {dst->luma, dst->cb, dst->cr};
-    const uint32_t src_strides[3] = {src->y_stride, src->cb_stride, src->cr_stride};
-    const uint32_t dst_strides[3] = {dst->y_stride, dst->cb_stride, dst->cr_stride};
-
-    for (int32_t plane = 0; plane < num_planes; ++plane) {
-        if (!src_planes[plane] || !dst_planes[plane]) {
-            continue;
-        }
-        const uint32_t plane_w = plane ? (width + subsampling_x) >> subsampling_x : width;
-        const uint32_t plane_h = plane ? (height + subsampling_y) >> subsampling_y : height;
-        for (uint32_t y = 0; y < plane_h; ++y) {
-            const uint8_t* src_row = src_planes[plane] + (size_t)y * src_strides[plane] * sizeof(uint16_t);
-            uint16_t*      dst_row = (uint16_t*)(void*)dst_planes[plane] + (size_t)y * dst_strides[plane];
-            for (uint32_t x = 0; x < plane_w; ++x) {
-                uint16_t sample;
-                memcpy(&sample, src_row + (size_t)x * sizeof(sample), sizeof(sample));
-                dst_row[x] = (uint16_t)(((uint32_t)sample << input_shift) + offset);
-            }
-        }
-    }
-}
-*/
-
-static void lowbd_img_upshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                              EbColorFormat color_format, uint32_t input_shift) {
+static void img_upshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
+                        EbColorFormat color_format, uint32_t input_shift) {
     // Note the offset is 1 less than half.
     const uint32_t offset         = input_shift > 0 ? (1U << (input_shift - 1)) - 1 : 0;
     const uint8_t  subsampling_x  = color_format == EB_YUV444 ? 0 : 1;
@@ -741,51 +709,8 @@ static void lowbd_img_upshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint
     }
 }
 
-static void img_upshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                        EbColorFormat color_format, uint32_t input_bit_depth, uint32_t input_shift) {
-    (void)input_bit_depth;
-    /*
-    if (input_bit_depth > 8) {
-        highbd_img_upshift(dst, src, width, height, color_format, input_shift);
-    } else {
-        lowbd_img_upshift(dst, src, width, height, color_format, input_shift);
-    }
-    */
-    lowbd_img_upshift(dst, src, width, height, color_format, input_shift);
-}
-
-/* High bit-depth (>8-bit to >8-bit) downshift for eventual future 12-bit support.
-static void highbd_img_downshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                                 EbColorFormat color_format, uint32_t down_shift) {
-    const uint8_t  subsampling_x  = color_format == EB_YUV444 ? 0 : 1;
-    const uint8_t  subsampling_y  = (color_format == EB_YUV444 || color_format == EB_YUV422) ? 0 : 1;
-    const int32_t  num_planes     = color_format == EB_YUV400 ? 1 : 3;
-    const uint8_t* src_planes[3]  = {src->luma, src->cb, src->cr};
-    uint8_t*       dst_planes[3]  = {dst->luma, dst->cb, dst->cr};
-    const uint32_t src_strides[3] = {src->y_stride, src->cb_stride, src->cr_stride};
-    const uint32_t dst_strides[3] = {dst->y_stride, dst->cb_stride, dst->cr_stride};
-
-    for (int32_t plane = 0; plane < num_planes; ++plane) {
-        if (!src_planes[plane] || !dst_planes[plane]) {
-            continue;
-        }
-        const uint32_t plane_w = plane ? (width + subsampling_x) >> subsampling_x : width;
-        const uint32_t plane_h = plane ? (height + subsampling_y) >> subsampling_y : height;
-        for (uint32_t y = 0; y < plane_h; ++y) {
-            const uint8_t* src_row = src_planes[plane] + (size_t)y * src_strides[plane] * sizeof(uint16_t);
-            uint16_t*      dst_row = (uint16_t*)(void*)dst_planes[plane] + (size_t)y * dst_strides[plane];
-            for (uint32_t x = 0; x < plane_w; ++x) {
-                uint16_t sample;
-                memcpy(&sample, src_row + (size_t)x * sizeof(sample), sizeof(sample));
-                dst_row[x] = (uint16_t)(sample >> down_shift);
-            }
-        }
-    }
-}
-*/
-
-static void lowbd_img_downshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                                EbColorFormat color_format, uint32_t down_shift) {
+static void img_downshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
+                          EbColorFormat color_format, uint32_t down_shift) {
     const uint8_t  subsampling_x  = color_format == EB_YUV444 ? 0 : 1;
     const uint8_t  subsampling_y  = (color_format == EB_YUV444 || color_format == EB_YUV422) ? 0 : 1;
     const int32_t  num_planes     = color_format == EB_YUV400 ? 1 : 3;
@@ -812,19 +737,6 @@ static void lowbd_img_downshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, ui
     }
 }
 
-static void img_downshift(EbSvtIOFormat* dst, const EbSvtIOFormat* src, uint32_t width, uint32_t height,
-                          EbColorFormat color_format, uint32_t output_bit_depth, uint32_t down_shift) {
-    (void)output_bit_depth;
-    /*
-    if (output_bit_depth > 8) {
-        highbd_img_downshift(dst, src, width, height, color_format, down_shift);
-    } else {
-        lowbd_img_downshift(dst, src, width, height, color_format, down_shift);
-    }
-    */
-    lowbd_img_downshift(dst, src, width, height, color_format, down_shift);
-}
-
 static void convert_input_bit_depth(EbConfig* app_cfg, const EbSvtIOFormat* src) {
     const EbColorFormat color_format = (EbColorFormat)app_cfg->config.encoder_color_format;
     const uint32_t      width        = app_cfg->input_padded_width;
@@ -836,7 +748,6 @@ static void convert_input_bit_depth(EbConfig* app_cfg, const EbSvtIOFormat* src)
                     width,
                     height,
                     color_format,
-                    app_cfg->input_bit_depth,
                     app_cfg->config.encoder_bit_depth - app_cfg->input_bit_depth);
     } else if (app_cfg->config.encoder_bit_depth < app_cfg->input_bit_depth) {
         img_downshift(&app_cfg->conversion_buffer,
@@ -844,7 +755,6 @@ static void convert_input_bit_depth(EbConfig* app_cfg, const EbSvtIOFormat* src)
                       width,
                       height,
                       color_format,
-                      app_cfg->config.encoder_bit_depth,
                       app_cfg->input_bit_depth - app_cfg->config.encoder_bit_depth);
     }
 }
@@ -933,14 +843,10 @@ void process_input_buffer(EncChannel* channel) {
             uint32_t orig_filled_len = header_ptr->n_filled_len;
             if (app_cfg->input_bit_depth != app_cfg->config.encoder_bit_depth) {
                 convert_input_bit_depth(app_cfg, (const EbSvtIOFormat*)orig_buffer);
-                header_ptr->p_buffer = (uint8_t*)&app_cfg->conversion_buffer;
-                const bool src_16bit = app_cfg->input_bit_depth > 8;
-                const bool dst_16bit = app_cfg->config.encoder_bit_depth > 8;
-                if (!src_16bit && dst_16bit) {
-                    header_ptr->n_filled_len = orig_filled_len * 2;
-                } else if (src_16bit && !dst_16bit) {
-                    header_ptr->n_filled_len = orig_filled_len / 2;
-                }
+                header_ptr->p_buffer     = (uint8_t*)&app_cfg->conversion_buffer;
+                header_ptr->n_filled_len = app_cfg->config.encoder_bit_depth > app_cfg->input_bit_depth
+                    ? orig_filled_len * 2
+                    : orig_filled_len / 2;
             }
             // Send the picture
             if (svt_av1_enc_send_picture(component_handle, header_ptr) != EB_ErrorNone) {
