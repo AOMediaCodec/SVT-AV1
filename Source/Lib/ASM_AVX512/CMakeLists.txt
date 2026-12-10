@@ -67,7 +67,7 @@ set(all_files
     wiener_convolve_avx512.c
     )
 
-if(NOT MSVC)
+if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
     set_source_files_properties(variance_window_avx512icl.c PROPERTIES COMPILE_OPTIONS "-mavx512vnni")
 endif()
 
