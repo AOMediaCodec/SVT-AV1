@@ -402,6 +402,9 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
     mean_of_64x64_blocks = (mean_of_32x32_blocks[0] + mean_of_32x32_blocks[1] + mean_of_32x32_blocks[2] +
                             mean_of_32x32_blocks[3]) >>
         2;
+    if (pcs->mean) {
+        pcs->mean[b64_idx] = (uint16_t)mean_of_64x64_blocks;
+    }
     mean_of64x64_squared_values_blocks = (mean_of32x32_squared_values_blocks[0] +
                                           mean_of32x32_squared_values_blocks[1] +
                                           mean_of32x32_squared_values_blocks[2] +
@@ -409,40 +412,54 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
         2;
 
     uint16_t*  sb_var        = pcs->variance[b64_idx];
+    uint16_t*  sb_var_q4     = pcs->variance_q4 ? pcs->variance_q4[b64_idx] : NULL;
     const bool sub_variances = scs->allintra || scs->static_config.aq_mode == 1 || scs->static_config.variance_octile;
     // RTC CBR rate control estimates key frames from the 8x8 variances (rc_rtc_cbr.c)
     const bool rtc_cbr = scs->static_config.rtc && scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR;
     if (sub_variances || rtc_cbr) {
         // 8x8 variances
         for (int blk_8x8_idx = 0, me_pu_idx = ME_TIER_ZERO_PU_8x8_0; blk_8x8_idx < 64; blk_8x8_idx++, me_pu_idx++) {
-            sb_var[me_pu_idx] = (uint16_t)((mean_of_8x8_squared_values_blocks[blk_8x8_idx] -
-                                            (mean_of8x8_blocks[blk_8x8_idx] * mean_of8x8_blocks[blk_8x8_idx])) >>
-                                           VARIANCE_PRECISION);
+            uint64_t diff = mean_of_8x8_squared_values_blocks[blk_8x8_idx] -
+                (mean_of8x8_blocks[blk_8x8_idx] * mean_of8x8_blocks[blk_8x8_idx]);
+            sb_var[me_pu_idx] = (uint16_t)(diff >> VARIANCE_PRECISION);
+            if (sb_var_q4) {
+                uint64_t q4          = diff >> (VARIANCE_PRECISION - 4);
+                sb_var_q4[me_pu_idx] = (uint16_t)AOMMIN(q4, 65535u);
+            }
         }
     }
     if (sub_variances) {
         // 16x16 variances
         for (int blk_16x16_idx = 0, me_pu_idx = ME_TIER_ZERO_PU_16x16_0; blk_16x16_idx < 16;
              blk_16x16_idx++, me_pu_idx++) {
-            sb_var[me_pu_idx] = (uint16_t)((mean_of16x16_squared_values_blocks[blk_16x16_idx] -
-                                            (mean_of_16x16_blocks[blk_16x16_idx] *
-                                             mean_of_16x16_blocks[blk_16x16_idx])) >>
-                                           VARIANCE_PRECISION);
+            uint64_t diff = mean_of16x16_squared_values_blocks[blk_16x16_idx] -
+                (mean_of_16x16_blocks[blk_16x16_idx] * mean_of_16x16_blocks[blk_16x16_idx]);
+            sb_var[me_pu_idx] = (uint16_t)(diff >> VARIANCE_PRECISION);
+            if (sb_var_q4) {
+                uint64_t q4          = diff >> (VARIANCE_PRECISION - 4);
+                sb_var_q4[me_pu_idx] = (uint16_t)AOMMIN(q4, 65535u);
+            }
         }
 
         // 32x32 variances
         for (int blk_32x32_idx = 0, me_pu_idx = ME_TIER_ZERO_PU_32x32_0; blk_32x32_idx < 4;
              blk_32x32_idx++, me_pu_idx++) {
-            sb_var[me_pu_idx] = (uint16_t)((mean_of32x32_squared_values_blocks[blk_32x32_idx] -
-                                            (mean_of_32x32_blocks[blk_32x32_idx] *
-                                             mean_of_32x32_blocks[blk_32x32_idx])) >>
-                                           VARIANCE_PRECISION);
+            uint64_t diff = mean_of32x32_squared_values_blocks[blk_32x32_idx] -
+                (mean_of_32x32_blocks[blk_32x32_idx] * mean_of_32x32_blocks[blk_32x32_idx]);
+            sb_var[me_pu_idx] = (uint16_t)(diff >> VARIANCE_PRECISION);
+            if (sb_var_q4) {
+                uint64_t q4          = diff >> (VARIANCE_PRECISION - 4);
+                sb_var_q4[me_pu_idx] = (uint16_t)AOMMIN(q4, 65535u);
+            }
         }
     }
     // 64x64 variance
-    sb_var[ME_TIER_ZERO_PU_64x64] = (uint16_t)((mean_of64x64_squared_values_blocks -
-                                                (mean_of_64x64_blocks * mean_of_64x64_blocks)) >>
-                                               VARIANCE_PRECISION);
+    uint64_t diff_64              = mean_of64x64_squared_values_blocks - (mean_of_64x64_blocks * mean_of_64x64_blocks);
+    sb_var[ME_TIER_ZERO_PU_64x64] = (uint16_t)(diff_64 >> VARIANCE_PRECISION);
+    if (sb_var_q4) {
+        uint64_t q4                      = diff_64 >> (VARIANCE_PRECISION - 4);
+        sb_var_q4[ME_TIER_ZERO_PU_64x64] = (uint16_t)AOMMIN(q4, 65535u);
+    }
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN

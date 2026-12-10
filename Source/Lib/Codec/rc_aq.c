@@ -67,14 +67,48 @@ int variance_comp_int(const void* a, const void* b) {
 #define VAR_BOOST_MAX_DELTAQ_RANGE 80
 #define VAR_BOOST_MAX_QSTEP_RATIO_BOOST 8
 
+#define VAR_BOOST_MAX_PQ_DELTAQ_RANGE 110
+#define VAR_BOOST_MAX_PQ_QSTEP_RATIO_BOOST 12
+#define VAR_BOOST_PQ_QP_OFFSET 500
+#define VAR_BOOST_PQ_MIN_VARIANCE 0.25
+
 #define SUPERBLOCK_SIZE 64
 #define SUBBLOCK_SIZE 8
 #define SUBBLOCKS_IN_SB_DIM (SUPERBLOCK_SIZE / SUBBLOCK_SIZE)
 #define SUBBLOCKS_IN_SB (SUBBLOCKS_IN_SB_DIM * SUBBLOCKS_IN_SB_DIM)
 #define SUBBLOCKS_IN_OCTILE (SUBBLOCKS_IN_SB / 8)
 
-static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* variances, uint8_t strength,
-                                            EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
+/* SMPTE ST 2084 PQ EOTF (cd/m^2) sampled every 16 canonical 10-bit codewords [0..1024] (260 bytes). */
+static const float svt_pq_eotf_lut[65] = {
+    0.0f,     0.00536565f, 0.0215742f, 0.051987f, 0.100854f, 0.173205f, 0.274956f, 0.413028f, 0.595511f, 0.831828f,
+    1.13294f, 1.51156f,    1.98244f,   2.56264f,  3.27187f,  4.13289f,  5.17193f,  6.41923f,  7.90958f,  9.68301f,
+    11.7855f, 14.2701f,    17.1973f,   20.6369f,  24.6691f,  29.3857f,  34.892f,   41.3091f,  48.7758f,  57.4513f,
+    67.5186f, 79.1873f,    92.6985f,   108.329f,  126.396f,  147.265f,  171.357f,  199.153f,  231.211f,  268.169f,
+    310.765f, 359.85f,     416.403f,   481.556f,  556.619f,  643.103f,  742.757f,  857.611f,  990.014f,  1142.7f,
+    1318.83f, 1522.09f,    1756.79f,   2027.92f,  2341.33f,  2703.85f,  3123.48f,  3609.58f,  4173.17f,  4827.16f,
+    5586.8f,  6470.04f,    7498.1f,    8696.11f,  10000.0f,
+};
+
+/* compute_b64_variance() computes block mean using VARIANCE_PRECISION = 16 (mean_prec = 8,
+ * i.e. 8-bit MSB << 8 in [0..65280]); >> 6 rounds it to 10-bit PQ codewords [0..1023]. */
+static inline uint32_t pq_mean_to_canonical_code(uint16_t mean, bool is_studio_range) {
+    uint32_t code = AOMMIN(1023u, (uint32_t)((mean + 32) >> 6));
+    if (is_studio_range) {
+        code = (code <= 64) ? 0 : (code >= 940) ? 1023 : ((code - 64) * 1023 + 438) / 876;
+    }
+    return code;
+}
+
+static inline float pq_lut_interp(const float* lut, uint32_t code) {
+    uint32_t idx  = code >> 4;
+    float    frac = (float)(code & 15u) * (1.0f / 16.0f);
+    return lut[idx] + frac * (lut[idx + 1] - lut[idx]);
+}
+
+static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t mean, uint16_t* variances,
+                                            const uint16_t* variances_q4, uint8_t strength, EbBitDepth bit_depth,
+                                            uint8_t octile, uint8_t curve, bool is_studio_range,
+                                            const float* pq_w_coarse) {
     // boost q_index based on empirical visual testing, strength 2
     // variance     qstep_ratio boost (@ base_q_idx 255)
     // 256          1
@@ -84,8 +118,9 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     // 1            4.806
 
     // copy sb 8x8 variance values to an array for ordering
-    uint16_t ordered_variances[64];
-    memcpy(&ordered_variances, variances + ME_TIER_ZERO_PU_8x8_0, sizeof(uint16_t) * 64);
+    uint16_t        ordered_variances[64];
+    const uint16_t* src_var = (curve == 3 && variances_q4) ? variances_q4 : variances;
+    memcpy(&ordered_variances, src_var + ME_TIER_ZERO_PU_8x8_0, sizeof(uint16_t) * 64);
     qsort(&ordered_variances, 64, sizeof(uint16_t), variance_comp_int);
 
     // Sample three 8x8 variance values: at the specified octile, previous octile,
@@ -96,10 +131,28 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     int low_idx = AOMMAX(SUBBLOCKS_IN_OCTILE - 1, mid_idx - SUBBLOCKS_IN_OCTILE);
     int upp_idx = AOMMIN(SUBBLOCKS_IN_SB - 1, mid_idx + SUBBLOCKS_IN_OCTILE);
 
-    // Weigh the three variances in a 1:2:1 ratio, with rounding (the +2 term).
+    // Weigh the three variances in a 1:2:1 ratio.
     // This allows for smoother delta-q transitions among superblocks with
     // mixed-variance features.
-    int variance = (ordered_variances[low_idx] + ordered_variances[mid_idx] * 2 + ordered_variances[upp_idx] + 2) / 4;
+    double variance_val;
+    if (curve == 3 && variances_q4) {
+        double var_q4 = (double)(ordered_variances[low_idx] + ordered_variances[mid_idx] * 2 +
+                                 ordered_variances[upp_idx]) /
+            4.0;
+        variance_val = var_q4 / 16.0;
+        if (variance_val < VAR_BOOST_PQ_MIN_VARIANCE) {
+            variance_val = VAR_BOOST_PQ_MIN_VARIANCE;
+        }
+    } else {
+        int variance = (ordered_variances[low_idx] + ordered_variances[mid_idx] * 2 + ordered_variances[upp_idx] + 2) /
+            4;
+        // variance = 0 areas are either completely flat patches or very fine gradients
+        // SVT-AV1 doesn't have enough resolution to tell them apart, so let's assume they're not flat and boost them
+        if (variance == 0) {
+            variance = 1;
+        }
+        variance_val = (double)variance;
+    }
 
 #if DEBUG_VAR_BOOST
     SVT_INFO("64x64 variance: %d\n", variances[ME_TIER_ZERO_PU_64x64]);
@@ -125,12 +178,6 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     }
 #endif
 
-    // variance = 0 areas are either completely flat patches or very fine gradients
-    // SVT-AV1 doesn't have enough resolution to tell them apart, so let's assume they're not flat and boost them
-    if (variance == 0) {
-        variance = 1;
-    }
-
     // compute a boost based on a fast-growing formula
     // high and medium variance sbs essentially get no boost, while increasingly lower variance sbs get stronger boosts
     assert(strength >= 1 && strength <= 4);
@@ -139,16 +186,36 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
 
     switch (curve) {
     case 1: /* 1: low-medium contrast boosting curve */
-        qstep_ratio = 0.25 * strength * (-log2((double)variance) + 8) + 1;
+        qstep_ratio = 0.25 * strength * (-log2(variance_val) + 8) + 1;
         break;
     case 2: /* 2: still picture curve, tuned for SSIMULACRA2 performance on CID22 */
-        qstep_ratio = 0.15 * strength * (-log2((double)variance) + 10) + 1;
+        qstep_ratio = 0.15 * strength * (-log2(variance_val) + 10) + 1;
         break;
-    default: /* 0: default q step ratio curve */
-        qstep_ratio = pow(1.018, strengths[strength] * (-10 * log2((double)variance) + 80));
+    case 3: /* 3: PQ HDR curve (Q4 variance + Barten glare modulation) */
+    {
+        double exponent = strengths[strength] * (-10.0 * log2(variance_val) + 80.0);
+        if (pq_w_coarse && exponent > 0.0) {
+            uint32_t code = pq_mean_to_canonical_code(mean, is_studio_range);
+            if (code < 512u) {
+                /* 4.0 * sqrt(var64_q4 / 16.0) == sqrt(var64_q4) in 10-bit PQ codewords */
+                double   sigma_10b = variances_q4 ? sqrt((double)variances_q4[ME_TIER_ZERO_PU_64x64])
+                                                  : 4.0 * sqrt((double)variances[ME_TIER_ZERO_PU_64x64]);
+                uint32_t code_eff  = AOMMIN(1023u, (uint32_t)(code + sigma_10b + 0.5));
+                if (code_eff < 512u) {
+                    exponent *= (double)pq_lut_interp(pq_w_coarse, code_eff);
+                }
+            }
+        }
+        qstep_ratio = pow(1.018, exponent);
         break;
     }
-    qstep_ratio = CLIP3(1, VAR_BOOST_MAX_QSTEP_RATIO_BOOST, qstep_ratio);
+    default: /* 0: default q step ratio curve */
+        qstep_ratio = pow(1.018, strengths[strength] * (-10 * log2(variance_val) + 80));
+        break;
+    }
+    double max_ratio = (curve == 3) ? (double)VAR_BOOST_MAX_PQ_QSTEP_RATIO_BOOST
+                                    : (double)VAR_BOOST_MAX_QSTEP_RATIO_BOOST;
+    qstep_ratio      = CLIP3(1.0, max_ratio, qstep_ratio);
 
     int32_t base_q   = svt_av1_convert_qindex_to_q_fp8(base_q_idx, bit_depth);
     int32_t target_q = (int32_t)(base_q / qstep_ratio);
@@ -158,15 +225,20 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     case 2: /* still picture boost, tuned for SSIMULACRA2 performance on CID22 */
         boost = (int32_t)((base_q_idx + 544) * -svt_av1_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 1024));
         break;
+    case 3: /* PQ HDR scaling */
+        boost = (int32_t)((base_q_idx + VAR_BOOST_PQ_QP_OFFSET) *
+                          -svt_av1_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + VAR_BOOST_PQ_QP_OFFSET));
+        break;
     default: /* curve 0 & 1 boost (default) */
         boost = (int32_t)((base_q_idx + 40) * -svt_av1_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 40));
         break;
     }
-    boost = AOMMIN(VAR_BOOST_MAX_DELTAQ_RANGE, boost);
+    int32_t max_range = (curve == 3) ? VAR_BOOST_MAX_PQ_DELTAQ_RANGE : VAR_BOOST_MAX_DELTAQ_RANGE;
+    boost             = AOMMIN(max_range, boost);
 
 #if DEBUG_VAR_BOOST
-    SVT_INFO("Variance: %d, Strength: %d, Q-step ratio: %f, Boost: %d, Base q: %d, Target q: %d\n",
-             variance,
+    SVT_INFO("Variance: %f, Strength: %d, Q-step ratio: %f, Boost: %d, Base q: %d, Target q: %d\n",
+             variance_val,
              strength,
              qstep_ratio,
              boost,
@@ -189,8 +261,48 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
         sb_cnt = ppcs->b64_total_count;
     }
 
-    uint8_t min_qindex = MAXQ;
-    uint8_t max_qindex = MINQ;
+    uint8_t       min_qindex      = MAXQ;
+    uint8_t       max_qindex      = MINQ;
+    const bool    is_curve3       = (scs->static_config.variance_boost_curve == 3);
+    const int32_t max_range       = is_curve3 ? VAR_BOOST_MAX_PQ_DELTAQ_RANGE : VAR_BOOST_MAX_DELTAQ_RANGE;
+    const bool    is_studio_range = (scs->static_config.color_range == EB_CR_STUDIO_RANGE);
+
+    /* Compact 33-entry float weight LUT (132 bytes on stack, V = 0..512 step 16) */
+    float pq_w_coarse[33];
+    bool  has_pq_w = false;
+    if (is_curve3 && sb_cnt > 0 && ppcs->mean) {
+        const float l_0         = 0.005f; // Dark-room display / ocular glare floor (cd/m^2)
+        const float alpha_glare = 0.015f; // Linear intraocular veiling glare (~1.5% Stiles-Holladay)
+        const float l_frame_cap = 300.0f; // Safety cap for bright daytime HDR scenes
+        const float k0          = 0.008f; // De Vries-Rose mesopic constant
+        const float k1          = 0.010f; // Weber photopic constant
+
+        float l_sum = 0.0f;
+        for (uint32_t s = 0; s < sb_cnt; ++s) {
+            uint32_t c = pq_mean_to_canonical_code(ppcs->mean[s], is_studio_range);
+            l_sum += pq_lut_interp(svt_pq_eotf_lut, c);
+        }
+        float l_frame   = l_sum / (float)sb_cnt;
+        float l_amb     = l_0 + alpha_glare * AOMMIN(l_frame, l_frame_cap);
+        float l_ref_eff = svt_pq_eotf_lut[32] + l_amb;
+        float dldv_ref  = (svt_pq_eotf_lut[33] - svt_pq_eotf_lut[31]) * (1.0f / 32.0f);
+        float dv_ref    = (l_ref_eff * (k0 / sqrtf(l_ref_eff) + k1)) / dldv_ref;
+
+        pq_w_coarse[0]  = 0.0f;
+        pq_w_coarse[32] = 1.0f;
+        for (uint32_t i = 1; i < 32; ++i) {
+            float dldv = (svt_pq_eotf_lut[i + 1] - svt_pq_eotf_lut[i - 1]) * (1.0f / 32.0f);
+            if (dldv <= 0.0f) {
+                pq_w_coarse[i] = 0.0f;
+                continue;
+            }
+            float l_eff    = svt_pq_eotf_lut[i] + l_amb;
+            float dv       = (l_eff * (k0 / sqrtf(l_eff) + k1)) / dldv;
+            float w        = dv_ref / dv;
+            pq_w_coarse[i] = (w >= 1.0f) ? 1.0f : (w <= 0.0f ? 0.0f : w);
+        }
+        has_pq_w = true;
+    }
 
 #if DEBUG_VAR_BOOST_STATS
     SVT_DEBUG("TPL/CQP SB qindex, frame %llu, temp. level %i\n", pcs->picture_number, pcs->temporal_layer_index);
@@ -211,11 +323,15 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
 
         // adjust deltaq based on sb variance, with lower variance resulting in a lower qindex
         int boost = av1_get_deltaq_sb_variance_boost(ppcs->frm_hdr.quantization_params.base_q_idx,
+                                                     ppcs->mean ? ppcs->mean[sb_addr] : 0,
                                                      ppcs->variance[sb_addr],
+                                                     ppcs->variance_q4 ? ppcs->variance_q4[sb_addr] : NULL,
                                                      scs->static_config.variance_boost_strength,
                                                      scs->static_config.encoder_bit_depth,
                                                      scs->static_config.variance_octile,
-                                                     scs->static_config.variance_boost_curve);
+                                                     scs->static_config.variance_boost_curve,
+                                                     is_studio_range,
+                                                     has_pq_w ? pq_w_coarse : NULL);
 #if DEBUG_VAR_BOOST_STATS
         SVT_DEBUG("%4d ", boost);
 
@@ -235,7 +351,7 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
 
     // normalize and clamp frame qindex value to maximize deltaq range
     int range                 = max_qindex - min_qindex;
-    range                     = AOMMIN(range, VAR_BOOST_MAX_DELTAQ_RANGE);
+    range                     = AOMMIN(range, max_range);
     int normalized_base_q_idx = (int)min_qindex + (range >> 1);
 
 #if DEBUG_VAR_BOOST_QP
@@ -257,8 +373,8 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
         SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
 
         int offset = (int)sb_ptr->qindex - normalized_base_q_idx;
-        offset     = AOMMIN(offset, VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
-        offset     = AOMMAX(offset, -VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
+        offset     = AOMMIN(offset, max_range >> 1);
+        offset     = AOMMAX(offset, -max_range >> 1);
 
         // q_index 0 is lossless, and is currently not supported in SVT-AV1
         uint8_t normalized_qindex = CLIP3(1, MAXQ, normalized_base_q_idx + offset);
