@@ -131,6 +131,12 @@ static void reset_segmentation_map(SegmentationNeighborMap* segmentation_map) {
     }
 }
 
+void svt_aom_reset_enc_dec_pic_state(PictureControlSet* pcs) {
+    reset_segmentation_map(pcs->segmentation_neighbor_map);
+    pcs->ppcs->pcs_total_rate = 0;
+    pcs->ppcs->size_units     = 0;
+}
+
 /**************************************************
  * Reset Mode Decision Neighbor Arrays
  *************************************************/
@@ -183,10 +189,6 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
     if (segment_index == 0) {
-        if (ed_ctx->tile_group_index == 0) {
-            reset_segmentation_map(pcs->segmentation_neighbor_map);
-        }
-
         for (uint16_t r = pcs->ppcs->tile_group_info[tile_group_idx].tile_group_tile_start_y;
              r < pcs->ppcs->tile_group_info[tile_group_idx].tile_group_tile_end_y;
              r++) {
@@ -2323,7 +2325,12 @@ static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                                          pcs->ppcs->me_8x8_cost_variance[top_sb_index])
                                         << md_ctx->lpd1_ctrls.skip_pd0_me_shift[pd1_lvl])) {
                             md_ctx->lpd1_ctrls.pd1_level = pd1_lvl - 1;
-                        } else if (md_ctx->lpd1_ctrls.use_ref_info[pd1_lvl]) {
+                        } else if (md_ctx->lpd1_ctrls.use_ref_info[pd1_lvl] &&
+                                   svt_aom_sb_neighbors_ready(
+                                       md_ctx->sb_origin_x,
+                                       md_ctx->sb_origin_y,
+                                       &md_ctx->sb_ptr->tile_info,
+                                       pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows)) {
                             // Use info from neighbouring SBs
                             if (pcs->sb_intra[left_sb_index] && pcs->sb_intra[top_sb_index]) {
                                 md_ctx->lpd1_ctrls.pd1_level = pd1_lvl - 1;
@@ -2487,7 +2494,11 @@ static void pd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, ui
                                                             ppcs->me_8x8_cost_variance[top_sb_index])
                                                            << pd0_ctrls->neigh_me_dist_shift[pd0_lvl])) {
                             pd0_ctrls->pd0_level = pd0_lvl - 1;
-                        } else if (pd0_ctrls->use_ref_info[pd0_lvl]) {
+                        } else if (pd0_ctrls->use_ref_info[pd0_lvl] &&
+                                   svt_aom_sb_neighbors_ready(md_ctx->sb_origin_x,
+                                                              md_ctx->sb_origin_y,
+                                                              &md_ctx->sb_ptr->tile_info,
+                                                              ppcs->tile_group_cols * ppcs->tile_group_rows)) {
                             // Use info from neighbouring SBs
                             if (pcs->sb_intra[left_sb_index] && pcs->sb_intra[top_sb_index]) {
                                 pd0_ctrls->pd0_level = pd0_lvl - 1;
@@ -3087,10 +3098,6 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->input_samples    = pcs->ppcs->enhanced_pic;
                         prepare_input_picture(scs, pcs, ed_ctx, pcs->ppcs->enhanced_pic, sb_origin_x, sb_origin_y);
                     }
-                    if (sb_index == 0) {
-                        pcs->ppcs->pcs_total_rate = 0;
-                        pcs->ppcs->size_units     = 0;
-                    }
                     ed_ctx->coded_area_sb_update    = 0;
                     ed_ctx->coded_area_sb_uv_update = 0;
                     if (!scs->allintra) {
@@ -3212,6 +3219,8 @@ EbErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                 }
                 pcs->enc_dec_coded_sb_count = 0;
                 pcs->sb_final_blk_arr_used  = 0;
+                // The recode pass is posted from here, not from mode decision configuration
+                svt_aom_reset_enc_dec_pic_state(pcs);
                 // re-init mode decision configuration for qp update for re-encode frame
                 mdc_init_qp_update(pcs);
                 // init segment for re-encode frame

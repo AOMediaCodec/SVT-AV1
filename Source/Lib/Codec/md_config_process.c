@@ -18,6 +18,7 @@
 #include "md_config_process.h"
 #include "rc_results.h"
 #include "enc_dec_tasks.h"
+#include "enc_dec_process.h"
 #include "reference_object.h"
 #include "md_process.h"
 #include "av1me.h"
@@ -1075,6 +1076,7 @@ EbErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             ? 0
             : pcs->pic_bypass_encdec;
     }
+    svt_aom_reset_enc_dec_pic_state(pcs);
     // Post the results to the MD processes
     uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
     for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {

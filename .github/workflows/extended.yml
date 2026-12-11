@@ -1465,6 +1465,65 @@ jobs:
           compression-level: *artifact-compression-level
           overwrite: *artifact-overwrite
 
+  # Multi-tile low-delay encodes run their tile groups concurrently. Some races between them do not change the
+  # bitstream, so the API tests that cover them also run under ThreadSanitizer.
+  linux-tsan-api-test:
+    name: Linux Sanitizer API Test (thread)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang ccache cmake nasm ninja-build pkgconf llvm
+      - name: Restore ccache
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key:
+            ${{ runner.os }}-svtav1-clang-thread-tests-${{
+            hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','test/**') }}
+          restore-keys: ${{ runner.os }}-svtav1-clang-thread-tests-
+      - name: Build API tests with thread sanitizer
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_COMPRESS: 1
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -B Build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER="$CC" \
+            -DCMAKE_CXX_COMPILER="$CXX" \
+            -DCMAKE_C_FLAGS="-pipe" \
+            -DCMAKE_CXX_FLAGS="-pipe" \
+            -DCMAKE_OUTPUT_DIRECTORY=thread-tests \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DSANITIZER=thread
+          cmake --build Build --target SvtAv1ApiTests
+          ccache -s || true
+      - name: Save ccache
+        uses: actions/cache/save@v6.1.0
+        if: *default-branch-cache-save-condition
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Run multi-tile API tests
+        shell: bash
+        run: |
+          # Signal 32 is not well defined as it's an internal signal for pthread. Cannot replace with a standard name.
+          # shellcheck disable=SC2172
+          trap '' 32
+          ./thread-tests/SvtAv1ApiTests --gtest_filter='Configs/MultiTileLowDelay.*:MultiTileLowDelayRecode.*'
+
   linux-valgrind-compile:
     name: Linux Valgrind Compile
     runs-on: ubuntu-latest

@@ -33,6 +33,17 @@ typedef struct TileInfo {
     int32_t tile_rs_index; //tile index in raster order
 } TileInfo;
 
+// True when mode decision may use the state of the left and top superblocks of the superblock at
+// (sb_origin_x, sb_origin_y); the caller checks that both exist. With one tile group, EncDec codes them first. Tile
+// groups are coded concurrently (low delay uses one per tile), so with several, only neighbours in the superblock's
+// own tile may be used: one across a tile edge may still be in progress on another thread.
+static INLINE bool svt_aom_sb_neighbors_ready(uint32_t sb_origin_x, uint32_t sb_origin_y, const TileInfo* tile,
+                                              uint32_t tile_group_count) {
+    return tile_group_count == 1 ||
+        ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) > tile->mi_col_start &&
+         (int32_t)(sb_origin_y >> MI_SIZE_LOG2) > tile->mi_row_start);
+}
+
 typedef struct BlockModeInfo {
     /*! \brief The prediction mode used */
     PredictionMode mode;

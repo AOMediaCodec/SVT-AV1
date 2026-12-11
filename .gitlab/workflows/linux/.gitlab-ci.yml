@@ -192,6 +192,20 @@ Linux Sanitizer Compile:
       - thread/
       - signed-integer-overflow,unsigned-integer-overflow/
 
+Linux Sanitizer API Tests Compile:
+  extends: .linux-compiler-base
+  variables:
+    CC: clang-12
+    CXX: clang++-12
+    CMAKE_BUILD_TYPE: Debug
+    EXTRA_CMAKE_FLAGS: -DCMAKE_OUTPUT_DIRECTORY=thread-tests -DSANITIZER=thread -DBUILD_TESTING=ON
+    TARGET: SvtAv1ApiTests
+  artifacts:
+    untracked: false
+    expire_in: 1 days
+    paths:
+      - thread-tests/SvtAv1ApiTests
+
 Linux (RTC, Minimal):
   extends: .linux-compiler-base
   stage: standalone
@@ -263,6 +277,19 @@ Linux Sanitizer Test:
       esac
   needs:
     - Linux Sanitizer Compile
+
+# Multi-tile low-delay encodes run their tile groups concurrently. Some races between them do not change the
+# bitstream, so the API tests that cover them also run under ThreadSanitizer.
+Linux Sanitizer API Test:
+  extends: .common-ci-base
+  stage: test
+  tags:
+    - gitlab-org
+  image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2004
+  script:
+    - gdb -q -ex "handle SIG32 nostop" -ex r -ex bt -ex q --return-child-result --args ./thread-tests/SvtAv1ApiTests --gtest_filter='Configs/MultiTileLowDelay.*:MultiTileLowDelayRecode.*'
+  needs:
+    - Linux Sanitizer API Tests Compile
 
 Linux Unit Tests:
   extends: .linux-unit-test-base
