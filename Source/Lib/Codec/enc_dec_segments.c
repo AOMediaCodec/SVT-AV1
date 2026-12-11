@@ -72,6 +72,12 @@ void svt_aom_enc_dec_segments_init(EncDecSegments* segments_ptr, uint32_t segCol
                                    uint32_t pic_width_sb, uint32_t pic_height_sb) {
     segColCount = (segColCount < pic_width_sb) ? segColCount : pic_width_sb;
     segRowCount = (segRowCount < pic_height_sb) ? segRowCount : pic_height_sb;
+    // A segment row starts when the row above releases its first segment as a bottom-left neighbour, which a single
+    // SB column does not have. Use a single segment there, as set_segments_numbers() does for a picture one SB wide;
+    // a tile group can be one SB wide in a wider picture.
+    if (pic_width_sb == 1) {
+        segRowCount = 1;
+    }
     segRowCount = (segRowCount < segments_ptr->segment_max_row_count) ? segRowCount
                                                                       : segments_ptr->segment_max_row_count;
 
