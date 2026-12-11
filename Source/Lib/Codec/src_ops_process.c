@@ -460,7 +460,7 @@ static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BlockS
 
 #if CONFIG_ENABLE_TPL_HQ
 // best_mv inputs the starting full-pel MV, around which subpel search is to be performed and outputs the new best subpel MV
-static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* pcs, EbPictureBufferDesc* ref_pic,
+static void tpl_subpel_search(PictureParentControlSet* pcs, EbPictureBufferDesc* ref_pic,
                               EbPictureBufferDesc* input_pic, MacroBlockD* xd, const uint32_t mb_origin_x,
                               const uint32_t mb_origin_y, const uint8_t bsize, Mv* best_mv) {
     const Av1Common* const cm         = pcs->av1_cm;
@@ -493,8 +493,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     svt_av1_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, ref_mv);
 
     // Mvcost params
-    int32_t qIndex = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
-        scs->static_config.extended_crf_qindex_offset;
+    int32_t qIndex  = quantizer_to_qindex[pcs->effective_qp.qp] + pcs->effective_qp.extended_crf_qindex_offset;
     qIndex          = AOMMIN(MAXQ, qIndex);
     uint32_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(EB_EIGHT_BIT, pcs->update_type, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
@@ -831,7 +830,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
 #if CONFIG_ENABLE_TPL_HQ
                 if (pcs->tpl_ctrls.subpel_depth != FULL_PEL) {
-                    tpl_subpel_search(scs, pcs, ref_pic_ptr, input_pic, &xd, mb_origin_x, mb_origin_y, bsize, &best_mv);
+                    tpl_subpel_search(pcs, ref_pic_ptr, input_pic, &xd, mb_origin_x, mb_origin_y, bsize, &best_mv);
                 }
 #else
                 // CONFIG_ENABLE_TPL_HQ: TPL params levels 4/5 search full-pel only.
@@ -1394,9 +1393,8 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
                                   PictureParentControlSet* pcs, int32_t frame_idx,
                                   SourceBasedOperationsContext* context_ptr) {
     EbPictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
-    int32_t              qIndex    = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
-        scs->static_config.extended_crf_qindex_offset;
-    qIndex = AOMMIN(MAXQ, qIndex);
+    int32_t qIndex = quantizer_to_qindex[pcs->effective_qp.qp] + pcs->effective_qp.extended_crf_qindex_offset;
+    qIndex         = AOMMIN(MAXQ, qIndex);
 
     if (pcs->tpl_ctrls.enable_tpl_qps) {
         static const double delta_rate_new[7][6] = {

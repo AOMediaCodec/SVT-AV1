@@ -135,6 +135,7 @@ For more information on valid values for specific keys, refer to the [EbEncSetti
 | **TemporalFilteringStrength**    | --tf-strength                    | [0-4]      | 3           | Manually adjust temporal filtering strength. Higher values = stronger temporal filtering                                                             |
 | **LuminanceQpBias**              | --luminance-qp-bias              | [0-100]    | 0           | Adjusts a frame's QP based on its average luma value                                                                                                 |
 | **Sharpness**                    | --sharpness                      | [-7-7]     | 0           | Bias towards decreased/increased sharpness                                                                                                           |
+| **Zones**                        | --zones                          | any string | Null        | Zones adjust base CRF/CQP for given (inclusive) frame ranges. Format: start1,end1,quality1/start2,end2,quality2/... Default is no zone               |
 
 
 ### **UseFixedQIndexOffsets** and more information
@@ -269,6 +270,53 @@ Each offset occurs once, so the sorted offsets form eight groups of two entries.
 Each group's representative is its lower median, giving segment offsets
 `-8, -6, -4, -2, 0, 2, 4, 6`. For example, both -8 and -7 map to -8, while
 both 6 and 7 map to 6. Maps with at most eight distinct offsets keep their exact values.
+
+### **Zones** and more information
+
+`Zones` (`--zones`) overrides the base CRF or CQP value for one or more frame
+ranges. Frames outside any specified zone continue to use the base `--crf` or
+`--qp` setting.
+
+The syntax is `start,end,quality` for a single zone, or
+`start1,end1,quality1/start2,end2,quality2/...` when specifying multiple zones:
+
+- `start`, `end`: inclusive start and end frame numbers, starting at `0` (`start <= end`).
+- `quality`: target CRF or CQP value in `[0-70]`, supporting quarter-step
+  values (e.g., `28.25`, `28.5`, `28.75`) and the extended CRF range
+  (`63.25-70`) using the same parsing rules as `--crf` and `--qp`.
+- `/`: zone separator used only between multiple zones (leading, trailing, or
+  consecutive `/` delimiters are rejected, and no `/` is needed for a single
+  zone). Up to `65535` zones may be specified.
+
+Behavior and expectations:
+
+- Supported in non-lossless CRF and CQP modes (`--rc 0`, including random
+  access, low-delay, `--rtc 1 --rc 0`, and all-intra `--keyint 1`). In VBR, CBR,
+  or lossless modes, `--zones` is ignored with a warning.
+- Overlapping zones are permitted; when multiple zones cover the same frame, the
+  last matching zone in the list takes precedence.
+- In uncapped CRF, each zone behaves as if that region used the specified CRF
+  target (matching standalone bitrate trends); in capped CRF (`--mbr`),
+  rate-control cap adjustments remain subject to `--max-bitrate`.
+- Sequence-level superblock size (`64x64` vs. `128x128`) is selected once from
+  the base QP and cannot change per frame. If a zone crosses an SB-size QP
+  threshold (e.g. QP 57 at `--preset 5` and below), a warning is logged and the
+  sequence superblock size is retained, so output in that zone may differ
+  slightly from a standalone encode at that QP.
+
+Example command lines:
+
+Single zone (no `/` needed):
+> SvtAv1EncApp -i in.y4m -b out.ivf --crf 35 --zones 100,250,28
+
+Multiple zones using quarter-step and extended CRF values:
+> SvtAv1EncApp -i in.y4m -b out.ivf --crf 35 --zones 0,199,28.5/500,899,48/900,1200,65
+
+Overlapping zones (frames `150-299` use `24`, overriding the broader `0-399` zone at `48`):
+> SvtAv1EncApp -i in.y4m -b out.ivf --crf 32 --zones 0,399,48/150,299,24
+
+CQP mode (`--aq-mode 0`):
+> SvtAv1EncApp -i in.y4m -b out.ivf --qp 32 --aq-mode 0 --zones 0,199,24/200,399,42
 
 ### Multi-pass Options
 

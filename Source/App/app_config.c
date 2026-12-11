@@ -215,6 +215,7 @@
 #define AC_BIAS_TOKEN "--ac-bias"
 #define HBD_MDS_TOKEN "--hbd-mds"
 #define ENABLE_INTRABC_TOKEN "--enable-intrabc"
+#define ZONES_TOKEN "--zones"
 
 static EbErrorType validate_error(EbErrorType err, const char* token, const char* value) {
     switch (err) {
@@ -895,6 +896,8 @@ ConfigDescription config_entry_rc[] = {
     {LUMINANCE_QP_BIAS_TOKEN, "Adjusts a frame's QP based on its average luma value, default is 0 [0-100]"},
     // Sharpness
     {SHARPNESS_TOKEN, "Bias towards decreased/increased sharpness, default is 0 [-7 to 7]"},
+    // Quality zones
+    {ZONES_TOKEN, "Adjust base CRF/CQP for frame ranges: start1,end1,quality1/start2,end2,quality2/..."},
     // Termination
     {NULL, NULL}};
 
@@ -1283,6 +1286,8 @@ ConfigEntry config_entry[] = {
 
     // HBD MDS
     {HBD_MDS_TOKEN, "HBDMDS", set_cfg_generic_token},
+    // Quality zones
+    {ZONES_TOKEN, "Zones", set_cfg_generic_token},
 
     // Termination
     {NULL, NULL, NULL}};

@@ -857,6 +857,8 @@ typedef struct PictureParentControlSet {
 
     bool similar_brightness_refs; //whether closest references have similar brightness
 
+    SvtAv1EffectiveQp effective_qp;
+
     //avg luma intensity of the picture  256: invalid value  0..255 valid value
     uint64_t avg_luma;
 
