@@ -233,6 +233,14 @@ EncodeConfig multi_tile() {
     return cfg;
 }
 
+// 640 pixels are 10 superblocks, so the last of the 4 tile columns is one
+// superblock wide; its tile group must still hand each segment row to the next.
+EncodeConfig uneven_tiles() {
+    EncodeConfig cfg = multi_tile();
+    cfg.width = 640;
+    return cfg;
+}
+
 // The rtc presets apply the neighbour rule in lpd1_detector_skip_pd0(), most
 // often at the faster presets; without rtc, it is applied in pd0_detector().
 // Without rtc, low delay has a flat structure only with CRF.
@@ -309,7 +317,8 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(NamedConfig{"Rtc", multi_tile},
                       NamedConfig{"NoRtc", multi_tile_no_rtc},
                       NamedConfig{"Segmentation", multi_tile_segmentation},
-                      NamedConfig{"Recode", multi_tile_recode}),
+                      NamedConfig{"Recode", multi_tile_recode},
+                      NamedConfig{"UnevenTiles", uneven_tiles}),
     config_name);
 
 TEST(MultiTileLowDelayRecode, RecodeHappens) {
