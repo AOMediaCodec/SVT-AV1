@@ -31,9 +31,9 @@
 **************************************
 **************************************/
 
-static EbErrorType allocate_frame_buffer(EbConfig* app_cfg, EbSvtIOFormat* input_ptr) {
+static EbErrorType allocate_frame_buffer(EbConfig* app_cfg, EbSvtIOFormat* input_ptr, uint32_t bit_depth) {
     EbSvtAv1EncConfiguration* cfg                 = &app_cfg->config;
-    const int32_t             ten_bit_packed_mode = cfg->encoder_bit_depth > 8;
+    const int32_t             ten_bit_packed_mode = bit_depth > 8;
 
     // Chroma subsampling
     const EbColorFormat color_format  = (EbColorFormat)cfg->encoder_color_format;
@@ -96,7 +96,7 @@ static EbErrorType allocate_input_buffers(EbConfig* app_cfg) {
 
     // Allocate frame buffer for the p_buffer
     if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable &&
-        allocate_frame_buffer(app_cfg, p_buffer) != EB_ErrorNone) {
+        allocate_frame_buffer(app_cfg, p_buffer, app_cfg->input_bit_depth) != EB_ErrorNone) {
         free(p_buffer);
         free(app_cfg->input_buffer_pool);
         app_cfg->input_buffer_pool = NULL;
@@ -168,7 +168,7 @@ static EbErrorType preload_frames_info_ram(EbConfig* app_cfg) {
 
     read_size = input_padded_width * input_padded_height; //Luma
     read_size += 2 * chroma_width * chroma_height; // Add Chroma
-    if (app_cfg->config.encoder_bit_depth > 8) {
+    if (app_cfg->input_bit_depth > 8) {
         read_size *= 2; //10 bit
     }
     app_cfg->sequence_buffer = calloc(app_cfg->buffered_input, sizeof(uint8_t*));
@@ -426,6 +426,14 @@ static void deallocate_buffers(EbConfig* app_cfg) {
         free(app_cfg->input_buffer_pool);
     }
 
+    // Deallocate conversion buffer
+    free(app_cfg->conversion_buffer.luma);
+    free(app_cfg->conversion_buffer.cb);
+    free(app_cfg->conversion_buffer.cr);
+    app_cfg->conversion_buffer.luma = NULL;
+    app_cfg->conversion_buffer.cb   = NULL;
+    app_cfg->conversion_buffer.cr   = NULL;
+
     // Deallocate output recon buffers
     if (app_cfg->recon_buffer) {
         free(app_cfg->recon_buffer->p_buffer);
@@ -484,6 +492,13 @@ EbErrorType init_encoder(EbConfig* app_cfg) {
 
     if (return_error != EB_ErrorNone) {
         return return_error;
+    }
+
+    if (app_cfg->input_bit_depth != app_cfg->config.encoder_bit_depth) {
+        return_error = allocate_frame_buffer(app_cfg, &app_cfg->conversion_buffer, app_cfg->config.encoder_bit_depth);
+        if (return_error != EB_ErrorNone) {
+            return return_error;
+        }
     }
     // STEP 7: Allocate output Recon Buffer
     return_error = allocate_output_recon_buffers(app_cfg);
