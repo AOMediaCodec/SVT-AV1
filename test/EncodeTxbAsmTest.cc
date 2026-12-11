@@ -296,7 +296,6 @@ class EncodeTxbInitLevelTest
         const int height = get_txb_high((TxSize)tx_size);
         const uint64_t num_loop =
             is_speed ? (50000000000 / (width * height)) : 1;
-        double time_c, time_o;
         uint64_t start_time_seconds, start_time_useconds;
         uint64_t middle_time_seconds, middle_time_useconds;
         uint64_t finish_time_seconds, finish_time_useconds;
@@ -329,12 +328,12 @@ class EncodeTxbInitLevelTest
         }
 
         if (is_speed) {
-            time_c =
+            double time_c =
                 svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         middle_time_seconds,
                                                         middle_time_useconds);
-            time_o =
+            double time_o =
                 svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                         middle_time_useconds,
                                                         finish_time_seconds,

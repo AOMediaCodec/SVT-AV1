@@ -22,7 +22,6 @@ void svt_av1_txb_init_levels_neon(const TranLow* const coeff, const int32_t widt
     const int32_t   stride = width + TX_PAD_HOR;
     const int32x4_t zeros  = vdupq_n_s32(0);
     int32_t         i      = 0;
-    int32_t         j      = 0;
     uint8_t*        ls     = levels;
     const TranLow*  cf     = coeff;
 
@@ -55,7 +54,7 @@ void svt_av1_txb_init_levels_neon(const TranLow* const coeff, const int32_t widt
         } while (i < height);
     } else {
         do {
-            j = 0;
+            int32_t j = 0;
             do {
                 const int32x4_t  coeffA  = vld1q_s32(cf);
                 const int32x4_t  coeffB  = vld1q_s32(cf + 4);
@@ -247,7 +246,6 @@ static inline void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t
 
     uint8x16_t pos_to_offset = vld1q_u8((height == 4) ? c_4_po_2d[0] : c_4_po_2d[1]);
 
-    uint8x16_t count;
     uint8x16_t level[5];
     uint8_t*   cc  = coeff_contexts;
     int        row = rows;
@@ -256,8 +254,8 @@ static inline void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t
 
     do {
         load_levels_4x4x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset);
         vst1q_u8(cc, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -272,7 +270,6 @@ static inline void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t 
                                            const ptrdiff_t* const offsets, uint8_t* coeff_contexts) {
     const int32_t stride = 8 + TX_PAD_HOR;
     uint8_t*      cc     = coeff_contexts;
-    uint8x16_t    count;
     uint8x16_t    level[5];
     uint8x16_t    pos_to_offset[3];
     int32_t       row = rows;
@@ -293,8 +290,8 @@ static inline void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t 
 
     do {
         load_levels_8x2x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset[0]);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset[0]);
         vst1q_u8(cc, count);
         pos_to_offset[0] = pos_to_offset[1];
         pos_to_offset[1] = pos_to_offset[2];
@@ -314,9 +311,7 @@ static inline void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
     int32_t       row    = rows;
     uint8x16_t    pos_to_offset[5];
     uint8x16_t    pos_to_offset_large[3];
-    uint8x16_t    count;
     uint8x16_t    level[5];
-    int32_t       w;
 
     assert(!(width % 16));
 
@@ -341,12 +336,12 @@ static inline void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
     }
 
     do {
-        w = width;
+        int32_t w = width;
 
         do {
             load_levels_16x1x5(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel(level);
-            count = vaddq_u8(count, pos_to_offset[0]);
+            uint8x16_t count = get_coeff_contexts_kernel(level);
+            count            = vaddq_u8(count, pos_to_offset[0]);
             vst1q_u8(cc, count);
             levels += 16;
             cc += 16;
@@ -374,7 +369,6 @@ static inline void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_
                                                        ((SIG_COEF_CONTEXTS_2D + 10) << 24));
     const uint8x16_t pos_to_offset                  = vreinterpretq_u8_u32(vdupq_n_u32(sig_coef_contexts_2d_x4_051010));
 
-    uint8x16_t count;
     uint8x16_t level[5];
     int32_t    row = height;
 
@@ -382,8 +376,8 @@ static inline void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_
 
     do {
         load_levels_4x4x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset);
         vst1q_u8(coeff_contexts, count);
         levels += 4 * stride;
         coeff_contexts += 16;
@@ -398,7 +392,6 @@ static inline void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_
 
     uint8x16_t pos_to_offset = vld1q_u8(c_4_po_ver);
 
-    uint8x16_t count;
     uint8x16_t level[5];
     int32_t    row = height;
 
@@ -406,8 +399,8 @@ static inline void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_
 
     do {
         load_levels_4x4x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset);
         vst1q_u8(coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 4 * stride;
@@ -422,7 +415,6 @@ static inline void get_8_coeff_contexts_hor(const uint8_t* levels, const int32_t
 
     const uint8x16_t pos_to_offset = vld1q_u8(c_8_po_ver);
 
-    uint8x16_t count;
     uint8x16_t level[5];
     int32_t    row = height;
 
@@ -430,8 +422,8 @@ static inline void get_8_coeff_contexts_hor(const uint8_t* levels, const int32_t
 
     do {
         load_levels_8x2x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset);
         vst1q_u8(coeff_contexts, count);
         levels += 2 * stride;
         coeff_contexts += 16;
@@ -446,7 +438,6 @@ static inline void get_8_coeff_contexts_ver(const uint8_t* levels, const int32_t
 
     uint8x16_t pos_to_offset = vcombine_u8(vdup_n_u8(SIG_COEF_CONTEXTS_2D + 0), vdup_n_u8(SIG_COEF_CONTEXTS_2D + 5));
 
-    uint8x16_t count;
     uint8x16_t level[5];
     int32_t    row = height;
 
@@ -454,8 +445,8 @@ static inline void get_8_coeff_contexts_ver(const uint8_t* levels, const int32_t
 
     do {
         load_levels_8x2x5(levels, stride, offsets, level);
-        count = get_coeff_contexts_kernel(level);
-        count = vaddq_u8(count, pos_to_offset);
+        uint8x16_t count = get_coeff_contexts_kernel(level);
+        count            = vaddq_u8(count, pos_to_offset);
         vst1q_u8(coeff_contexts, count);
         pos_to_offset = pos_to_offset_large;
         levels += 2 * stride;
@@ -470,20 +461,19 @@ static inline void get_16n_coeff_contexts_hor(const uint8_t* levels, const int32
 
     const uint8x16_t pos_to_offset_large = vdupq_n_u8(SIG_COEF_CONTEXTS_2D + 10);
 
-    uint8x16_t count;
     uint8x16_t level[5];
-    int32_t    w, row = height;
+    int32_t    row = height;
 
     assert(!(width % 16));
 
     do {
         uint8x16_t pos_to_offset = vld1q_u8(c_16_po_ver);
 
-        w = width;
+        int32_t w = width;
         do {
             load_levels_16x1x5(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel(level);
-            count = vaddq_u8(count, pos_to_offset);
+            uint8x16_t count = get_coeff_contexts_kernel(level);
+            count            = vaddq_u8(count, pos_to_offset);
             vst1q_u8(coeff_contexts, count);
             pos_to_offset = pos_to_offset_large;
             levels += 16;
@@ -500,9 +490,8 @@ static inline void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
     const int32_t stride = width + TX_PAD_HOR;
 
     uint8x16_t pos_to_offset[3];
-    uint8x16_t count;
     uint8x16_t level[5];
-    int32_t    w, row = height;
+    int32_t    row = height;
 
     assert(!(width % 16));
 
@@ -511,11 +500,11 @@ static inline void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
     pos_to_offset[2] = vdupq_n_u8(SIG_COEF_CONTEXTS_2D + 10);
 
     do {
-        w = width;
+        int32_t w = width;
         do {
             load_levels_16x1x5(levels, stride, offsets, level);
-            count = get_coeff_contexts_kernel(level);
-            count = vaddq_u8(count, pos_to_offset[0]);
+            uint8x16_t count = get_coeff_contexts_kernel(level);
+            count            = vaddq_u8(count, pos_to_offset[0]);
             vst1q_u8(coeff_contexts, count);
             levels += 16;
             coeff_contexts += 16;

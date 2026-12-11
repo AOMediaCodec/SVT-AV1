@@ -1240,7 +1240,6 @@ void process_output_recon_buffer(EncChannel* channel) {
     EbBufferHeaderType*  header_ptr       = app_cfg->recon_buffer; // needs to change for buffered input
     EbComponentType*     component_handle = (EbComponentType*)app_cfg->svt_encoder_handle;
     AppExitConditionType return_value     = APP_ExitConditionNone;
-    int32_t              fseek_return_val;
     if (channel->exit_cond_recon != APP_ExitConditionNone) {
         return;
     }
@@ -1304,7 +1303,7 @@ void process_output_recon_buffer(EncChannel* channel) {
         rewind(app_cfg->recon_file);
         uint64_t frame_num = header_ptr->pts;
         while (frame_num > 0) {
-            fseek_return_val = fseeko(app_cfg->recon_file, write_len, SEEK_CUR);
+            int32_t fseek_return_val = fseeko(app_cfg->recon_file, write_len, SEEK_CUR);
 
             if (fseek_return_val != 0) {
                 fprintf(stderr, "Error in fseeko  returnVal %i\n", fseek_return_val);

@@ -65,15 +65,14 @@ static uint32_t calculate_squared_errors_sum_no_div_sse4_1(const uint8_t* s, int
     unsigned int i, j;
 
     __m128i sum = _mm_setzero_si128();
-    __m128i s_8, p_8, dif;
 
     for (i = 0; i < h; i++) {
         for (j = 0; j < w; j += 8) {
-            s_8 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)(s + i * s_stride + j)));
-            p_8 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)(p + i * p_stride + j)));
+            __m128i s_8 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)(s + i * s_stride + j)));
+            __m128i p_8 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)(p + i * p_stride + j)));
 
-            dif = _mm_sub_epi16(s_8, p_8);
-            sum = _mm_add_epi32(sum, _mm_madd_epi16(dif, dif));
+            __m128i dif = _mm_sub_epi16(s_8, p_8);
+            sum         = _mm_add_epi32(sum, _mm_madd_epi16(dif, dif));
         }
     }
 
@@ -118,15 +117,14 @@ static uint32_t calculate_squared_errors_sum_no_div_highbd_sse4_1(const uint16_t
     unsigned int i, j;
 
     __m128i sum = _mm_setzero_si128();
-    __m128i s_16, p_16, dif;
 
     for (i = 0; i < h; i++) {
         for (j = 0; j < w; j += 8) {
-            s_16 = _mm_loadu_si128((const __m128i*)(s + i * s_stride + j));
-            p_16 = _mm_loadu_si128((const __m128i*)(p + i * p_stride + j));
+            __m128i s_16 = _mm_loadu_si128((const __m128i*)(s + i * s_stride + j));
+            __m128i p_16 = _mm_loadu_si128((const __m128i*)(p + i * p_stride + j));
 
-            dif = _mm_sub_epi16(s_16, p_16);
-            sum = _mm_add_epi32(sum, _mm_madd_epi16(dif, dif));
+            __m128i dif = _mm_sub_epi16(s_16, p_16);
+            sum         = _mm_add_epi32(sum, _mm_madd_epi16(dif, dif));
         }
     }
 
@@ -169,7 +167,7 @@ static void calculate_squared_errors_sum_2x8xh_no_div_highbd_sse4_1(const uint16
 static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_sse4_1(
     MeContext* me_ctx, const uint8_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t idx_32x32 = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
 
@@ -203,7 +201,7 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_sse4
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -268,7 +266,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_partial_sse4_1(
     MeContext* me_ctx, const uint8_t* y_src, int y_src_stride, const uint8_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t  idx_32x32               = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     uint32_t distance_threshold_fp16 = AOMMAX((me_ctx->tf_mv_dist_th << 16) / 10, 1 << 16);
@@ -362,7 +360,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_partial_sse4_1(
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -441,7 +439,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_sse4_1(
 static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_partial_sse4_1(
     MeContext* me_ctx, const uint16_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor, uint32_t encoder_bit_depth) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t idx_32x32 = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     (void)encoder_bit_depth;
@@ -475,7 +473,7 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_partial_
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));
@@ -545,7 +543,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_sse4_1(
     MeContext* me_ctx, const uint16_t* y_src, int y_src_stride, const uint16_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma, uint32_t encoder_bit_depth) {
-    unsigned int i, j, k, subblock_idx;
+    unsigned int i, j, subblock_idx;
 
     int32_t  idx_32x32               = me_ctx->tf_block_col + me_ctx->tf_block_row * 2;
     int      shift_factor            = ((encoder_bit_depth - 8) * 2);
@@ -649,7 +647,7 @@ static void svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_sse4_1(
     for (i = 0; i < block_height; i++) {
         const int subblock_idx_h = (i >= block_height / 2) * 2;
         for (j = 0; j < block_width; j += 8) {
-            k = i * y_pre_stride + j;
+            unsigned int k = i * y_pre_stride + j;
 
             //y_count[k] += adjusted_weight;
             __m128i count_array = _mm_loadu_si128((__m128i*)(y_count + k));

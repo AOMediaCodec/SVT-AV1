@@ -1018,11 +1018,11 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         //Recon path
         if (best_mode == NEWMV) {
             // inter recon with rec_picture as reference pic
-            uint64_t ref_poc       = best_ref_poc;
             uint32_t list_index    = best_rf_idx < 4 ? 0 : 1;
             uint32_t ref_pic_index = best_rf_idx >= 4 ? (best_rf_idx - 4) : best_rf_idx;
 
             if (pcs->tpl_data.ref_in_slide_window[list_index][ref_pic_index]) {
+                uint64_t ref_poc       = best_ref_poc;
                 uint32_t ref_frame_idx = 0;
                 while (ref_frame_idx < MAX_TPL_LA_SW && enc_ctx->poc_map_idx[ref_frame_idx] != ref_poc) {
                     ref_frame_idx++;
@@ -1540,7 +1540,6 @@ static int64_t delta_rate_cost(int64_t delta_rate, int64_t recrf_dist, int64_t s
 static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, PictureParentControlSet* pcs,
                                           TplStats* tpl_stats_ptr, int mi_row, int mi_col, const BlockSize bsize) {
     Av1Common* ref_cm = ref_pcs_ptr->av1_cm;
-    TplStats*  ref_tpl_stats_ptr;
 
     const Mv  full_mv     = get_fullmv_from_mv(tpl_stats_ptr->mv);
     const int ref_pos_row = mi_row * MI_SIZE + full_mv.y;
@@ -1580,7 +1579,7 @@ static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, 
 
             for (int idy = 0; idy < mi_height; idy += step) {
                 for (int idx = 0; idx < mi_width; idx += step) {
-                    ref_tpl_stats_ptr =
+                    TplStats* ref_tpl_stats_ptr =
                         ref_pcs_ptr->pa_me_data->tpl_stats[((ref_mi_row + idy) >> shift) * (mi_cols_sr >> shift) +
                                                            ((ref_mi_col + idx) >> shift)];
                     ref_tpl_stats_ptr->mc_dep_dist += ((cur_dep_dist + mc_dep_dist) * overlap_area) / pix_num;

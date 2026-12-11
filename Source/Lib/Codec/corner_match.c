@@ -48,7 +48,6 @@ double svt_av1_compute_cross_correlation_c(unsigned char* im1, int stride1, int 
     const uint8_t match_sz_by2 = ((match_sz - 1) / 2);
     const uint8_t match_sz_sq  = (match_sz * match_sz);
 
-    int v1, v2;
     int sum1   = 0;
     int sum2   = 0;
     int sumsq2 = 0;
@@ -57,8 +56,8 @@ double svt_av1_compute_cross_correlation_c(unsigned char* im1, int stride1, int 
     int i, j;
     for (i = 0; i < match_sz; ++i) {
         for (j = 0; j < match_sz; ++j) {
-            v1 = im1[(i + y1 - match_sz_by2) * stride1 + (j + x1 - match_sz_by2)];
-            v2 = im2[(i + y2 - match_sz_by2) * stride2 + (j + x2 - match_sz_by2)];
+            int v1 = im1[(i + y1 - match_sz_by2) * stride1 + (j + x1 - match_sz_by2)];
+            int v2 = im2[(i + y2 - match_sz_by2) * stride2 + (j + x2 - match_sz_by2)];
             sum1 += v1;
             sum2 += v2;
             sumsq2 += v2 * v2;

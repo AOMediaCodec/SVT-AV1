@@ -267,8 +267,6 @@ void svt_aom_apply_filtering_central_c(MeContext* me_ctx, EbPictureBufferDesc* i
                                        uint32_t ss_x, uint32_t ss_y) {
     uint16_t blk_height_y  = blk_height;
     uint16_t blk_width_y   = blk_width;
-    uint16_t blk_height_ch = blk_height >> ss_y;
-    uint16_t blk_width_ch  = blk_width >> ss_x;
     uint16_t src_stride_y  = input_picture_ptr_central->y_stride;
     uint16_t src_stride_ch = src_stride_y >> ss_x;
 
@@ -285,6 +283,8 @@ void svt_aom_apply_filtering_central_c(MeContext* me_ctx, EbPictureBufferDesc* i
 
     // Chroma
     if (me_ctx->tf_chroma) {
+        uint16_t blk_height_ch = blk_height >> ss_y;
+        uint16_t blk_width_ch  = blk_width >> ss_x;
         for (uint16_t k = 0, i = 0; i < blk_height_ch; i++) {
             for (uint16_t j = 0; j < blk_width_ch; j++) {
                 accum[PLANE_U][k] = modifier * src[PLANE_U][i * src_stride_ch + j];
@@ -305,8 +305,6 @@ void svt_aom_apply_filtering_central_highbd_c(MeContext* me_ctx, EbPictureBuffer
                                               uint16_t blk_width, uint16_t blk_height, uint32_t ss_x, uint32_t ss_y) {
     uint16_t blk_height_y  = blk_height;
     uint16_t blk_width_y   = blk_width;
-    uint16_t blk_height_ch = blk_height >> ss_y;
-    uint16_t blk_width_ch  = blk_width >> ss_x;
     uint16_t src_stride_y  = input_picture_ptr_central->y_stride;
     uint16_t src_stride_ch = src_stride_y >> ss_x;
 
@@ -323,6 +321,8 @@ void svt_aom_apply_filtering_central_highbd_c(MeContext* me_ctx, EbPictureBuffer
 
     // Chroma
     if (me_ctx->tf_chroma) {
+        uint16_t blk_height_ch = blk_height >> ss_y;
+        uint16_t blk_width_ch  = blk_width >> ss_x;
         for (uint16_t k = 0, i = 0; i < blk_height_ch; i++) {
             for (uint16_t j = 0; j < blk_width_ch; j++) {
                 accum[PLANE_U][k] = modifier * src_16bit[PLANE_U][i * src_stride_ch + j];

@@ -30,6 +30,7 @@ set(all_files
     SvtAv1EncFastDecodeApiTest.cc
     SvtAv1EncFrameSkipApiTest.cc
     SvtAv1EncMetadataApiTest.cc
+    SvtAv1EncMultiTileApiTest.cc
     SvtAv1EncFilmGrainApiTest.cc
     SvtAv1EncParamsTest.cc
     SvtAv1EncReconApiTest.cc

@@ -258,10 +258,10 @@ static INLINE void highbd_interpolate_core_w8_end_part_avx2(const uint16_t* cons
         int            int_pel   = y >> RS_SCALE_SUBPEL_BITS;
         int            sub_pel   = (y >> RS_SCALE_EXTRA_BITS) & RS_SUBPEL_MASK; // 0~63
         const int16_t* filter_c  = &interp_filters[sub_pel * SUBPEL_TAPS];
-        int            in_offset = int_pel - SUBPEL_TAPS / 2 + 1;
-        if (int_pel - SUBPEL_TAPS / 2 + 1 + 8 > in_length) {
-            int blend_length = int_pel - SUBPEL_TAPS / 2 + 1 + 8 - in_length;
-            mm256_blend_load_hi(&input[int_pel - SUBPEL_TAPS / 2 + 1], blend_length, &src[j]);
+        const int      in_offset = int_pel - SUBPEL_TAPS / 2 + 1;
+        if (in_offset + 8 > in_length) {
+            int blend_length = in_offset + 8 - in_length;
+            mm256_blend_load_hi(&input[in_offset], blend_length, &src[j]);
         } else {
             const uint16_t* in_ptr  = &input[in_offset];
             __m128i         src_128 = _mm_lddqu_si128((const __m128i*)in_ptr);

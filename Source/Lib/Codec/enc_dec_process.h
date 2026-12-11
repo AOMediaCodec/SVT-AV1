@@ -86,6 +86,10 @@ EbErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEn
 
 THREAD_FUNC_RETURN svt_aom_mode_decision_kernel(void* input_ptr);
 
+// Resets the picture-wide state that the EncDec tasks of every tile group write (segmentation map, total rate). The
+// tile groups run concurrently, so this is called before the tasks of a coding pass are posted.
+void svt_aom_reset_enc_dec_pic_state(PictureControlSet* pcs);
+
 // Computes the SSIM score from the five per-block integer sums (used by the C and
 // SIMD svt_ssim_* kernels).
 double svt_aom_similarity(uint32_t sum_s, uint32_t sum_r, uint32_t sum_sq_s, uint32_t sum_sq_r, uint32_t sum_sxr,

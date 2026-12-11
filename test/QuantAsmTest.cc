@@ -546,10 +546,9 @@ class QuantizeBQmTest : public QuantizeBTest {
     void init_qm() {
         const uint8_t num_planes = 1;
         uint8_t q, c, t;
-        int32_t current;
         for (q = 0; q < NUM_QM_LEVELS; ++q) {
             for (c = 0; c < num_planes; ++c) {
-                current = 0;
+                int32_t current = 0;
                 for (t = 0; t < TX_SIZES_ALL; ++t) {
                     const int32_t size = tx_size_2d[t];
                     const TxSize qm_tx_size =

@@ -29,13 +29,12 @@ static inline void round_shift_neon(int32x4_t* in, int32_t shift, int n) {
 
 static inline void highbd_clamp_s32_neon(const int32x4_t* in, int32x4_t* out, const int32x4_t* clamp_lo,
                                          const int32x4_t* clamp_hi, int32_t size) {
-    int32x4_t a0, a1;
     for (int32_t i = 0; i < size; i += 4) {
-        a0     = vmaxq_s32(in[i], *clamp_lo);
-        out[i] = vminq_s32(a0, *clamp_hi);
+        int32x4_t a0 = vmaxq_s32(in[i], *clamp_lo);
+        out[i]       = vminq_s32(a0, *clamp_hi);
 
-        a1         = vmaxq_s32(in[i + 1], *clamp_lo);
-        out[i + 1] = vminq_s32(a1, *clamp_hi);
+        int32x4_t a1 = vmaxq_s32(in[i + 1], *clamp_lo);
+        out[i + 1]   = vminq_s32(a1, *clamp_hi);
 
         a0         = vmaxq_s32(in[i + 2], *clamp_lo);
         out[i + 2] = vminq_s32(a0, *clamp_hi);

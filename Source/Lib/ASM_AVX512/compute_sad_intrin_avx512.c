@@ -1452,9 +1452,9 @@ SIMD_INLINE void update_leftover_1024_pel(const __m256i sums256[2], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
+        int32_t xx = x;
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
             *best_x = xx + _mm_extract_epi16(minpos, 1);
@@ -1513,9 +1513,9 @@ SIMD_INLINE void update_leftover_1536_pel(const __m256i sums256[3], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
+        int32_t xx = x;
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
             *best_x = xx + _mm_extract_epi16(minpos, 1);
@@ -1576,9 +1576,9 @@ SIMD_INLINE void update_leftover_2048_pel(const __m256i sums256[4], const int16_
     const __m128i  sad1   = _mm_or_si128(sad0, mask);
     const __m128i  minpos = _mm_minpos_epu16(sad1);
     const uint32_t min0   = _mm_extract_epi16(minpos, 0);
-    int32_t        xx     = x;
 
     if (min0 < *best_s) {
+        int32_t xx = x;
         if (min0 != 0xFFFF) { // no overflow
             *best_s = min0;
             *best_x = xx + _mm_extract_epi16(minpos, 1);
@@ -2095,7 +2095,7 @@ void svt_sad_loop_kernel_avx512_intrin(uint8_t*  src, // input parameter, source
     const uint8_t *s, *r;
     int32_t        best_x = *x_search_center, best_y = *y_search_center;
     uint32_t       best_s = 0xffffff;
-    int32_t        x, y;
+    int32_t        y;
     uint32_t       h;
 
     // The AVX512 odd-height tail overcounts SADs. Dispatch to the AVX2 implementation.
@@ -3444,6 +3444,7 @@ void svt_sad_loop_kernel_avx512_intrin(uint8_t*  src, // input parameter, source
             return;
         }
     } else {
+        int32_t        x;
         const uint32_t leftover = search_area_width & 7;
         __m128i        mask128;
         __m256i        mask256;

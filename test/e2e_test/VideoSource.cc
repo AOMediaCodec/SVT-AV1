@@ -205,13 +205,12 @@ uint32_t VideoFileSource::read_input_frame() {
     }
 
     // Read raw data from file
-    size_t read_len;
-    uint32_t i;
     {
+        size_t read_len;
         uint8_t *eb_input_ptr = nullptr;
         // Y
         eb_input_ptr = frame_buffer_->luma;
-        for (i = 0; i < height_; ++i) {
+        for (uint32_t i = 0; i < height_; ++i) {
             read_len = fread(
                 eb_input_ptr, 1, width_ * bytes_per_sample_, file_handle_);
             if (read_len != width_ * bytes_per_sample_)
@@ -223,7 +222,7 @@ uint32_t VideoFileSource::read_input_frame() {
 
         // Cb
         eb_input_ptr = frame_buffer_->cb;
-        for (i = 0; i < (height_ >> height_downsize_); ++i) {
+        for (uint32_t i = 0; i < (height_ >> height_downsize_); ++i) {
             read_len = fread(eb_input_ptr,
                              1,
                              (width_ >> width_downsize_) * bytes_per_sample_,
@@ -238,7 +237,7 @@ uint32_t VideoFileSource::read_input_frame() {
         // Cr
         eb_input_ptr = frame_buffer_->cr;
 
-        for (i = 0; i < (height_ >> height_downsize_); ++i) {
+        for (uint32_t i = 0; i < (height_ >> height_downsize_); ++i) {
             read_len = fread(eb_input_ptr,
                              1,
                              (width_ >> width_downsize_) * bytes_per_sample_,

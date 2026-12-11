@@ -26,11 +26,8 @@ static inline int16x8_t constrain_neon(uint16x8_t a, uint16x8_t b, unsigned int 
 void svt_av1_cdef_filter_block_8xn_8_neon(uint8_t* dst, int32_t dstride, const uint16_t* in, int32_t pri_strength,
                                           int32_t sec_strength, int32_t dir, int32_t pri_damping, int32_t sec_damping,
                                           int32_t coeff_shift, uint8_t height, uint8_t subsampling_factor) {
-    int16x8_t  sum, res;
-    uint16x8_t max, min, tap, row;
     uint16x8_t large = vdupq_n_u16(CDEF_VERY_LARGE);
-    int16x8_t  p0, p1, p2, p3;
-    uint8x8_t  ans;
+    int16x8_t  p0, p1;
     uint8_t    i;
 
     const int* pri_taps = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
@@ -44,10 +41,12 @@ void svt_av1_cdef_filter_block_8xn_8_neon(uint8_t* dst, int32_t dstride, const u
     }
 
     for (i = 0; i < height; i += subsampling_factor) {
-        sum = vdupq_n_s16(0);
-        row = vld1q_u16(in + i * CDEF_BSTRIDE);
+        uint16x8_t min;
+        uint16x8_t tap;
+        int16x8_t  sum = vdupq_n_s16(0);
+        uint16x8_t row = vld1q_u16(in + i * CDEF_BSTRIDE);
 
-        max = min = row;
+        uint16x8_t max = min = row;
         if (pri_strength) {
             /*primary near taps*/
             tap = vld1q_u16(in + i * CDEF_BSTRIDE + svt_aom_eb_cdef_directions[dir][0]);
@@ -89,15 +88,15 @@ void svt_av1_cdef_filter_block_8xn_8_neon(uint8_t* dst, int32_t dstride, const u
             min = vminq_u16(min, tap);
             p1  = constrain_neon(tap, row, sec_strength, sec_damping);
 
-            tap = vld1q_u16(in + i * CDEF_BSTRIDE + svt_aom_eb_cdef_directions[dir - 2][0]);
-            max = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
-            min = vminq_u16(min, tap);
-            p2  = constrain_neon(tap, row, sec_strength, sec_damping);
+            tap          = vld1q_u16(in + i * CDEF_BSTRIDE + svt_aom_eb_cdef_directions[dir - 2][0]);
+            max          = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
+            min          = vminq_u16(min, tap);
+            int16x8_t p2 = constrain_neon(tap, row, sec_strength, sec_damping);
 
-            tap = vld1q_u16(in + (i * CDEF_BSTRIDE) - svt_aom_eb_cdef_directions[dir - 2][0]);
-            max = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
-            min = vminq_u16(min, tap);
-            p3  = constrain_neon(tap, row, sec_strength, sec_damping);
+            tap          = vld1q_u16(in + (i * CDEF_BSTRIDE) - svt_aom_eb_cdef_directions[dir - 2][0]);
+            max          = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
+            min          = vminq_u16(min, tap);
+            int16x8_t p3 = constrain_neon(tap, row, sec_strength, sec_damping);
 
             /*sum += (sec_taps[0]*(p0+p1+p2+p3))*/
             p0  = vaddq_s16(p0, p1);
@@ -132,13 +131,13 @@ void svt_av1_cdef_filter_block_8xn_8_neon(uint8_t* dst, int32_t dstride, const u
         }
 
         /*res =min(max(row+(sum+8+(sum<0))>>4 ,min),max)*/
-        sum = vaddq_s16(sum, vreinterpretq_s16_u16(vcltq_s16(sum, vdupq_n_s16(0))));
-        res = vaddq_s16(sum, vdupq_n_s16(8));
-        res = vshrq_n_s16(res, 4);
-        res = vaddq_s16(vreinterpretq_s16_u16(row), res);
-        res = vminq_s16(vmaxq_s16(res, vreinterpretq_s16_u16(min)), vreinterpretq_s16_u16(max));
+        sum           = vaddq_s16(sum, vreinterpretq_s16_u16(vcltq_s16(sum, vdupq_n_s16(0))));
+        int16x8_t res = vaddq_s16(sum, vdupq_n_s16(8));
+        res           = vshrq_n_s16(res, 4);
+        res           = vaddq_s16(vreinterpretq_s16_u16(row), res);
+        res           = vminq_s16(vmaxq_s16(res, vreinterpretq_s16_u16(min)), vreinterpretq_s16_u16(max));
 
-        ans = vqmovun_s16(res);
+        uint8x8_t ans = vqmovun_s16(res);
         vst1_u8(dst + (i * dstride), ans);
     }
 }
@@ -146,13 +145,9 @@ void svt_av1_cdef_filter_block_8xn_8_neon(uint8_t* dst, int32_t dstride, const u
 void svt_av1_cdef_filter_block_4xn_8_neon(uint8_t* dst, int32_t dstride, const uint16_t* in, int32_t pri_strength,
                                           int32_t sec_strength, int32_t dir, int32_t pri_damping, int32_t sec_damping,
                                           int32_t coeff_shift, uint8_t height, uint8_t subsampling_factor) {
-    int16x8_t  sum, res;
-    uint16x8_t max, min, tap, row, large = vdupq_n_u16(CDEF_VERY_LARGE);
-    int16x8_t  p0, p1, p2, p3;
-    uint8x8_t  ans;
+    uint16x8_t large = vdupq_n_u16(CDEF_VERY_LARGE);
+    int16x8_t  p0, p1;
     uint8_t    i;
-    uint32_t*  dst_r1_u32;
-    uint32_t*  dst_r2_u32;
 
     const int* pri_taps = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int* sec_taps = svt_aom_eb_cdef_sec_taps[(pri_strength >> coeff_shift) & 1];
@@ -165,7 +160,11 @@ void svt_av1_cdef_filter_block_4xn_8_neon(uint8_t* dst, int32_t dstride, const u
     }
 
     for (i = 0; i < height; i += (2 * subsampling_factor)) {
-        sum = vdupq_n_s16(0);
+        uint16x8_t max;
+        uint16x8_t min;
+        uint16x8_t tap;
+        uint16x8_t row;
+        int16x8_t  sum = vdupq_n_s16(0);
         row = vcombine_u16(vld1_u16(in + i * CDEF_BSTRIDE), vld1_u16(in + (i + subsampling_factor) * CDEF_BSTRIDE));
         max = min = row;
         if (pri_strength) {
@@ -226,17 +225,17 @@ void svt_av1_cdef_filter_block_4xn_8_neon(uint8_t* dst, int32_t dstride, const u
             tap = vcombine_u16(
                 vld1_u16(in + i * CDEF_BSTRIDE + svt_aom_eb_cdef_directions[dir - 2][0]),
                 vld1_u16(in + (i + subsampling_factor) * CDEF_BSTRIDE + svt_aom_eb_cdef_directions[dir - 2][0]));
-            max = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
-            min = vminq_u16(min, tap);
-            p2  = constrain_neon(tap, row, sec_strength, sec_damping);
+            max          = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
+            min          = vminq_u16(min, tap);
+            int16x8_t p2 = constrain_neon(tap, row, sec_strength, sec_damping);
 
             tap = vcombine_u16(
                 vld1_u16(in + i * CDEF_BSTRIDE - svt_aom_eb_cdef_directions[dir - 2][0]),
                 vld1_u16(in + (i + subsampling_factor) * CDEF_BSTRIDE - svt_aom_eb_cdef_directions[dir - 2][0]));
 
-            max = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
-            min = vminq_u16(min, tap);
-            p3  = constrain_neon(tap, row, sec_strength, sec_damping);
+            max          = vmaxq_u16(max, vandq_u16(tap, vmvnq_u16(vceqq_u16(tap, large))));
+            min          = vminq_u16(min, tap);
+            int16x8_t p3 = constrain_neon(tap, row, sec_strength, sec_damping);
 
             /*sum += (sec_taps[0]*(p0+p1+p2+p3))*/
             p0  = vaddq_s16(p0, p1);
@@ -279,18 +278,18 @@ void svt_av1_cdef_filter_block_4xn_8_neon(uint8_t* dst, int32_t dstride, const u
             sum = vaddq_s16(sum, vmulq_s16(vdupq_n_s16(sec_taps[1]), vaddq_s16(p0, p2)));
         }
         /*res =min(max(row+(sum+8+(sum<0))>>4 ,min),max)*/
-        sum = vaddq_s16(sum, vreinterpretq_s16_u16(vcltq_s16(sum, vdupq_n_s16(0))));
-        res = vaddq_s16(sum, vdupq_n_s16(8));
-        res = vshrq_n_s16(res, 4);
-        res = vaddq_s16(vreinterpretq_s16_u16(row), res);
-        res = vminq_s16(vmaxq_s16(res, vreinterpretq_s16_u16(min)), vreinterpretq_s16_u16(max));
+        sum           = vaddq_s16(sum, vreinterpretq_s16_u16(vcltq_s16(sum, vdupq_n_s16(0))));
+        int16x8_t res = vaddq_s16(sum, vdupq_n_s16(8));
+        res           = vshrq_n_s16(res, 4);
+        res           = vaddq_s16(vreinterpretq_s16_u16(row), res);
+        res           = vminq_s16(vmaxq_s16(res, vreinterpretq_s16_u16(min)), vreinterpretq_s16_u16(max));
 
-        ans = vqmovun_s16(res);
+        uint8x8_t ans = vqmovun_s16(res);
         /*storing 32 bits in the destination buffer of type uint8_t*/
-        dst_r1_u32  = (uint32_t*)(dst + (i * dstride));
-        dst_r2_u32  = (uint32_t*)(dst + ((i + subsampling_factor) * dstride));
-        *dst_r1_u32 = vget_lane_u32(vreinterpret_u32_u8(ans), 0);
-        *dst_r2_u32 = vget_lane_u32(vreinterpret_u32_u8(ans), 1);
+        uint32_t* dst_r1_u32 = (uint32_t*)(dst + (i * dstride));
+        uint32_t* dst_r2_u32 = (uint32_t*)(dst + ((i + subsampling_factor) * dstride));
+        *dst_r1_u32          = vget_lane_u32(vreinterpret_u32_u8(ans), 0);
+        *dst_r2_u32          = vget_lane_u32(vreinterpret_u32_u8(ans), 1);
     }
 }
 
@@ -346,7 +345,7 @@ static void svt_av1_cdef_filter_block_8xn_8_native_neon(uint8_t* dst, int32_t ds
         const uint8x16_t row8 = vcombine_u8(vld1_u8(ra), vld1_u8(rb));
         uint8x16_t       min8 = row8, max8 = row8, tap8;
         int16x8_t        suma = vdupq_n_s16(0), sumb = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 
 #define NAT_TAP(OFF) vcombine_u8(vld1_u8(ra + (OFF)), vld1_u8(rb + (OFF)))
 
@@ -375,44 +374,44 @@ static void svt_av1_cdef_filter_block_8xn_8_native_neon(uint8_t* dst, int32_t ds
             sumb = vmlal_s8(sumb, pri_t1, vget_high_s8(csum));
         }
         if (sec_strength) {
-            tap8 = NAT_TAP(s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(-s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(-s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
-            sumb = vmlal_s8(sumb, sec_t0, vget_high_s8(csum));
-            tap8 = NAT_TAP(s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(-s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT_TAP(-s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
-            sumb = vmlal_s8(sumb, sec_t1, vget_high_s8(csum));
+            tap8         = NAT_TAP(s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(-s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c2 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(-s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c3 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
+            sumb         = vmlal_s8(sumb, sec_t0, vget_high_s8(csum));
+            tap8         = NAT_TAP(s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(-s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c2           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT_TAP(-s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c3           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
+            sumb         = vmlal_s8(sumb, sec_t1, vget_high_s8(csum));
         }
 #undef NAT_TAP
 
@@ -465,7 +464,7 @@ static void svt_av1_cdef_filter_block_4xn_8_native_neon(uint8_t* dst, int32_t ds
         const uint8x16_t row8 = vreinterpretq_u8_u32(rv);
         uint8x16_t       min8 = row8, max8 = row8, tap8;
         int16x8_t        suma = vdupq_n_s16(0), sumb = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 
 #define NAT4_TAP(OFF)                                                         \
     ({                                                                        \
@@ -502,44 +501,44 @@ static void svt_av1_cdef_filter_block_4xn_8_native_neon(uint8_t* dst, int32_t ds
             sumb = vmlal_s8(sumb, pri_t1, vget_high_s8(csum));
         }
         if (sec_strength) {
-            tap8 = NAT4_TAP(s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(-s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(-s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
-            sumb = vmlal_s8(sumb, sec_t0, vget_high_s8(csum));
-            tap8 = NAT4_TAP(s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(-s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT4_TAP(-s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
-            sumb = vmlal_s8(sumb, sec_t1, vget_high_s8(csum));
+            tap8         = NAT4_TAP(s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(-s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c2 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(-s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c3 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
+            sumb         = vmlal_s8(sumb, sec_t0, vget_high_s8(csum));
+            tap8         = NAT4_TAP(s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(-s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c2           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT4_TAP(-s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c3           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
+            sumb         = vmlal_s8(sumb, sec_t1, vget_high_s8(csum));
         }
 #undef NAT4_TAP
 #undef NAT4_ROW
@@ -562,7 +561,7 @@ static void svt_av1_cdef_filter_block_4xn_8_native_neon(uint8_t* dst, int32_t ds
         const uint8x16_t row8 = vcombine_u8(rlo, rlo);
         uint8x16_t       min8 = row8, max8 = row8, tap8;
         int16x8_t        suma = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 #define NAT2_TAP(OFF)                                                             \
     ({                                                                            \
         uint32x2_t _t      = vdup_n_u32(0);                                       \
@@ -594,42 +593,42 @@ static void svt_av1_cdef_filter_block_4xn_8_native_neon(uint8_t* dst, int32_t ds
             suma = vmlal_s8(suma, pri_t1, vget_low_s8(csum));
         }
         if (sec_strength) {
-            tap8 = NAT2_TAP(s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(-s1o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(-s2o1);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
-            tap8 = NAT2_TAP(s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c0   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(-s1o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c1   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c2   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            tap8 = NAT2_TAP(-s2o2);
-            min8 = vminq_u8(min8, tap8);
-            max8 = vmaxq_u8(max8, tap8);
-            c3   = constrain8x16(tap8, row8, secthr8, secdamp8);
-            csum = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
-            suma = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
+            tap8         = NAT2_TAP(s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(-s1o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c2 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(-s2o1);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            int8x16_t c3 = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t0, vget_low_s8(csum));
+            tap8         = NAT2_TAP(s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c0           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(-s1o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c1           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c2           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            tap8         = NAT2_TAP(-s2o2);
+            min8         = vminq_u8(min8, tap8);
+            max8         = vmaxq_u8(max8, tap8);
+            c3           = constrain8x16(tap8, row8, secthr8, secdamp8);
+            csum         = vaddq_s8(vaddq_s8(c0, c1), vaddq_s8(c2, c3));
+            suma         = vmlal_s8(suma, sec_t1, vget_low_s8(csum));
         }
 #undef NAT2_TAP
         const uint8x8_t ans             = cdef_finalize8(suma, vget_low_u8(row8), vget_low_u8(min8), vget_low_u8(max8));
@@ -1117,7 +1116,7 @@ static void cdef_filter_block_8xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
         const uint8x16_t row8 = vcombine_u8(vld1_u8(ra), vld1_u8(rb));
         uint8x16_t       min8 = row8, max8 = row8, tap8, av;
         int16x8_t        suma = vdupq_n_s16(0), sumb = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 
 #define NAT_TAP(OFF) vcombine_u8(vld1_u8(ra + (OFF)), vld1_u8(rb + (OFF)))
 // Masked tap: B = base index, SGN = +1 (use +off,+dr,cavp) or -1 (use -off,-dr,cavn). Fully in-frame
@@ -1155,6 +1154,8 @@ static void cdef_filter_block_8xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
             sumb = vmlal_s8(sumb, pri_t1, vget_high_s8(csum));
         }
         if (sec_strength) {
+            int8x16_t c2;
+            int8x16_t c3;
             BND_TAP(2, 1, secthr8, secdamp8, c0);
             BND_TAP(2, -1, secthr8, secdamp8, c1);
             BND_TAP(4, 1, secthr8, secdamp8, c2);
@@ -1280,7 +1281,7 @@ static void cdef_filter_block_4xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
         const uint8x16_t row8 = vreinterpretq_u8_u32(rv);
         uint8x16_t       min8 = row8, max8 = row8, tap8, av;
         int16x8_t        suma = vdupq_n_s16(0), sumb = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 #define NAT4_TAP(OFF)                                                         \
     ({                                                                        \
         uint32x4_t _t = vdupq_n_u32(0);                                       \
@@ -1321,6 +1322,8 @@ static void cdef_filter_block_4xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
             sumb = vmlal_s8(sumb, pri_t1, vget_high_s8(csum));
         }
         if (sec_strength) {
+            int8x16_t c2;
+            int8x16_t c3;
             B4(2, 1, secthr8, secdamp8, c0);
             B4(2, -1, secthr8, secdamp8, c1);
             B4(4, 1, secthr8, secdamp8, c2);
@@ -1356,7 +1359,7 @@ static void cdef_filter_block_4xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
         const uint8x16_t row8 = vcombine_u8(rlo, rlo);
         uint8x16_t       min8 = row8, max8 = row8, tap8, av;
         int16x8_t        suma = vdupq_n_s16(0);
-        int8x16_t        c0, c1, c2, c3, csum;
+        int8x16_t        c0, c1, csum;
 #define NAT2_TAP(OFF)                                                             \
     ({                                                                            \
         uint32x2_t _t      = vdup_n_u32(0);                                       \
@@ -1394,6 +1397,8 @@ static void cdef_filter_block_4xn_8_bounded_neon(uint8_t* dst, int32_t dstride, 
             suma = vmlal_s8(suma, pri_t1, vget_low_s8(csum));
         }
         if (sec_strength) {
+            int8x16_t c2;
+            int8x16_t c3;
             B2(2, 1, secthr8, secdamp8, c0);
             B2(2, -1, secthr8, secdamp8, c1);
             B2(4, 1, secthr8, secdamp8, c2);

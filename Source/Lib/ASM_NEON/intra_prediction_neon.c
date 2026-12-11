@@ -423,7 +423,7 @@ static inline void dr_prediction_z2_8xH_neon(int H, uint8_t* dst, ptrdiff_t stri
     const uint8x16x3_t left_vals = {{left_m2, left_14, left_30}};
 
     for (int r = 0; r < H; r++) {
-        uint8x8_t    resx, resy, resxy;
+        uint8x8_t    resx;
         uint16x8x2_t res, shift;
         shift.val[1] = vdupq_n_u16(0);
 
@@ -486,13 +486,13 @@ static inline void dr_prediction_z2_8xH_neon(int H, uint8_t* dst, ptrdiff_t stri
                 shift.val[1] = vandq_u16(vshrq_n_u16(vreinterpretq_u16_s16(y_c128), 1), c1f); // (y & 0x3f) >> 1
             }
 
-            diff.val[1] = vsubl_u8(a1_x1, a0_x1);
-            a32.val[1]  = vshll_n_u8(a0_x1, 5);
-            res.val[1]  = vmlaq_u16(a32.val[1], diff.val[1], shift.val[1]);
-            resy        = vrshrn_n_u16(res.val[1], 5);
+            diff.val[1]    = vsubl_u8(a1_x1, a0_x1);
+            a32.val[1]     = vshll_n_u8(a0_x1, 5);
+            res.val[1]     = vmlaq_u16(a32.val[1], diff.val[1], shift.val[1]);
+            uint8x8_t resy = vrshrn_n_u16(res.val[1], 5);
 
-            uint8x8_t mask = vld1_u8(base_mask[base_min_diff]);
-            resxy          = vbsl_u8(mask, resy, resx);
+            uint8x8_t mask  = vld1_u8(base_mask[base_min_diff]);
+            uint8x8_t resxy = vbsl_u8(mask, resy, resx);
             vst1_u8(dst, resxy);
         } else {
             vst1_u8(dst, resx);
@@ -532,7 +532,7 @@ static inline void dr_prediction_z2_WxH_neon(int W, int H, uint8_t* dst, ptrdiff
 
     for (int r = 0; r < H; r++) {
         uint16x8x2_t res, shift;
-        uint8x16_t   resx, resy, resxy;
+        uint8x16_t   resx;
         int          y      = r + 1;
         int          x      = -y * dx;
         int          base_x = x >> frac_bits_x;
@@ -610,10 +610,10 @@ static inline void dr_prediction_z2_WxH_neon(int W, int H, uint8_t* dst, ptrdiff
                 res.val[0]  = vmlaq_u16(a32.val[0], diff.val[0], shifty.val[0]);
                 res.val[1]  = vmlaq_u16(a32.val[1], diff.val[1], shifty.val[1]);
 
-                resy = vcombine_u8(vrshrn_n_u16(res.val[0], 5), vrshrn_n_u16(res.val[1], 5));
+                uint8x16_t resy = vcombine_u8(vrshrn_n_u16(res.val[0], 5), vrshrn_n_u16(res.val[1], 5));
 
-                uint8x16_t mask = vld1q_u8(base_mask[base_min_diff]);
-                resxy           = vbslq_u8(mask, resy, resx);
+                uint8x16_t mask  = vld1q_u8(base_mask[base_min_diff]);
+                uint8x16_t resxy = vbslq_u8(mask, resy, resx);
                 vst1q_u8(dst + j, resxy);
             } else {
                 vst1q_u8(dst + j, resx);

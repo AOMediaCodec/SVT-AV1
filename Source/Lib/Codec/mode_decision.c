@@ -574,10 +574,7 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
     struct MdRateEstimationContext* md_rate_est_ctx = ctx->md_rate_est_ctx;
     BlkStruct*                      blk_ptr         = ctx->blk_ptr;
     uint8_t                         max_drl_index;
-    Mv                              nearestmv[2] = {{{0}}, {{0}}};
-    Mv                              nearmv[2];
     Mv                              ref_mv[2];
-    Mv                              mv;
 
     max_drl_index = svt_aom_get_max_drl_index(blk_ptr->av1xd->ref_mv_count[ref_frame], mode);
     // max_drl_index = 1;
@@ -588,9 +585,12 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
         best_pred_mv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
         best_pred_mv[1] = ctx->ref_mv_stack[ref_frame][0].comp_mv;
     } else {
+        Mv       nearestmv[2] = {{{0}}, {{0}}};
+        Mv       nearmv[2];
         uint8_t  drli;
         uint32_t best_mv_cost = 0xFFFFFFFF;
         for (drli = 0; drli < max_drl_index; drli++) {
+            Mv mv;
             svt_aom_get_av1_mv_pred_drl(ctx, blk_ptr, ref_frame, is_compound, mode, drli, nearestmv, nearmv, ref_mv);
 
             //compute the rate for this drli Cand
@@ -2767,12 +2767,12 @@ static void inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* c
 
         //single ref/list
         if (rf[1] == NONE_FRAME) {
-            MvReferenceFrame frame_type = rf[0];
-            uint8_t          list_idx   = get_list_idx(rf[0]);
-            uint8_t          ref_idx    = get_ref_frame_idx(rf[0]);
+            uint8_t list_idx = get_list_idx(rf[0]);
+            uint8_t ref_idx  = get_ref_frame_idx(rf[0]);
 
             if (ctx->valid_pme_mv[list_idx][ref_idx]) {
-                Mv to_inj_mv = ctx->best_pme_mv[list_idx][ref_idx];
+                MvReferenceFrame frame_type = rf[0];
+                Mv               to_inj_mv  = ctx->best_pme_mv[list_idx][ref_idx];
                 if ((ctx->injected_mv_count == 0 ||
                      mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type) == false)) {
                     uint8_t drl_index = 0;

@@ -1792,7 +1792,6 @@ static INLINE void read_coeff(const TranLow* coeff, intptr_t offset, __m256i* c)
 
 int64_t svt_av1_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, intptr_t block_size, int64_t* ssz) {
     __m256i       sse_reg, ssz_reg, coeff_reg, dqcoeff_reg;
-    __m256i       exp_dqcoeff_lo, exp_dqcoeff_hi, exp_coeff_lo, exp_coeff_hi;
     __m256i       sse_reg_64hi, ssz_reg_64hi;
     __m128i       sse_reg128, ssz_reg128;
     int64_t       sse;
@@ -1814,11 +1813,11 @@ int64_t svt_av1_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, i
         // madd coeff
         coeff_reg = _mm256_madd_epi16(coeff_reg, coeff_reg);
         // expand each double word of madd (dqcoeff - coeff) to quad word
-        exp_dqcoeff_lo = _mm256_unpacklo_epi32(dqcoeff_reg, zero_reg);
-        exp_dqcoeff_hi = _mm256_unpackhi_epi32(dqcoeff_reg, zero_reg);
+        __m256i exp_dqcoeff_lo = _mm256_unpacklo_epi32(dqcoeff_reg, zero_reg);
+        __m256i exp_dqcoeff_hi = _mm256_unpackhi_epi32(dqcoeff_reg, zero_reg);
         // expand each double word of madd (coeff) to quad word
-        exp_coeff_lo = _mm256_unpacklo_epi32(coeff_reg, zero_reg);
-        exp_coeff_hi = _mm256_unpackhi_epi32(coeff_reg, zero_reg);
+        __m256i exp_coeff_lo = _mm256_unpacklo_epi32(coeff_reg, zero_reg);
+        __m256i exp_coeff_hi = _mm256_unpackhi_epi32(coeff_reg, zero_reg);
         // add each quad word of madd (dqcoeff - coeff) and madd (coeff)
         sse_reg = _mm256_add_epi64(sse_reg, exp_dqcoeff_lo);
         ssz_reg = _mm256_add_epi64(ssz_reg, exp_coeff_lo);

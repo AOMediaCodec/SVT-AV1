@@ -262,7 +262,7 @@ void svt_av1_jnt_convolve_y_sse2(const uint8_t* src, int32_t src_stride, uint8_t
                                  subpel_y_q4,
                                  conv_params);
     } else if (w == 4) {
-        __m128i s[8], src6, res, res_shift;
+        __m128i s[8], src6;
         src6 = _mm_cvtsi32_si128(*(uint32_t*)(src_ptr + 6 * src_stride));
         s[0] = _mm_unpacklo_epi8(_mm_cvtsi32_si128(*(uint32_t*)(src_ptr + 0 * src_stride)),
                                  _mm_cvtsi32_si128(*(uint32_t*)(src_ptr + 1 * src_stride)));
@@ -281,9 +281,9 @@ void svt_av1_jnt_convolve_y_sse2(const uint8_t* src, int32_t src_stride, uint8_t
             src6 = _mm_cvtsi32_si128(*(uint32_t*)(src_ptr + 8 * src_stride));
             s[7] = _mm_unpacklo_epi8(_mm_cvtsi32_si128(*(uint32_t*)(src_ptr + 7 * src_stride)), src6);
 
-            res       = convolve_lo_y(s + 0, coeffs);
-            res_shift = _mm_sll_epi32(res, left_shift);
-            res_shift = _mm_sra_epi32(_mm_add_epi32(res_shift, round_const), round_shift);
+            __m128i res       = convolve_lo_y(s + 0, coeffs);
+            __m128i res_shift = _mm_sll_epi32(res, left_shift);
+            res_shift         = _mm_sra_epi32(_mm_add_epi32(res_shift, round_const), round_shift);
 
             __m128i res_16b      = _mm_packs_epi32(res_shift, res_shift);
             __m128i res_unsigned = _mm_add_epi16(res_16b, offset_const);
@@ -347,7 +347,7 @@ void svt_av1_jnt_convolve_y_sse2(const uint8_t* src, int32_t src_stride, uint8_t
         assert(!(w % 8));
         int j = 0;
         do {
-            __m128i        s[8], src6, res_lo, res_hi, res_lo_shift, res_hi_shift;
+            __m128i        s[8], src6;
             const uint8_t* data = &src_ptr[j];
 
             src6 = _mm_loadl_epi64((__m128i*)(data + 6 * src_stride));
@@ -370,12 +370,12 @@ void svt_av1_jnt_convolve_y_sse2(const uint8_t* src, int32_t src_stride, uint8_t
                 src6 = _mm_loadl_epi64((__m128i*)(data + 8 * src_stride));
                 s[7] = _mm_unpacklo_epi8(_mm_loadl_epi64((__m128i*)(data + 7 * src_stride)), src6);
 
-                res_lo       = convolve_lo_y(s, coeffs); // Filter low index pixels
-                res_hi       = convolve_hi_y(s, coeffs); // Filter high index pixels
-                res_lo_shift = _mm_sll_epi32(res_lo, left_shift);
-                res_hi_shift = _mm_sll_epi32(res_hi, left_shift);
-                res_lo_shift = _mm_sra_epi32(_mm_add_epi32(res_lo_shift, round_const), round_shift);
-                res_hi_shift = _mm_sra_epi32(_mm_add_epi32(res_hi_shift, round_const), round_shift);
+                __m128i res_lo       = convolve_lo_y(s, coeffs); // Filter low index pixels
+                __m128i res_hi       = convolve_hi_y(s, coeffs); // Filter high index pixels
+                __m128i res_lo_shift = _mm_sll_epi32(res_lo, left_shift);
+                __m128i res_hi_shift = _mm_sll_epi32(res_hi, left_shift);
+                res_lo_shift         = _mm_sra_epi32(_mm_add_epi32(res_lo_shift, round_const), round_shift);
+                res_hi_shift         = _mm_sra_epi32(_mm_add_epi32(res_hi_shift, round_const), round_shift);
 
                 __m128i res_16b      = _mm_packs_epi32(res_lo_shift, res_hi_shift);
                 __m128i res_unsigned = _mm_add_epi16(res_16b, offset_const);
