@@ -666,10 +666,10 @@ static inline uint32x4_t get_mv_cost_vector(const svt_mv_cost_param* mv_cost_par
                                             int16_t search_position_start_y) {
     const Mv baseMv = {
         {(int16_t)(mvx + (search_position_start_x + col) * 8), (int16_t)(mvy + (search_position_start_y + row) * 8)}};
-    const Mv mvs[4] = {{{baseMv.y, baseMv.x + 8 * 0}},
-                       {{baseMv.y, baseMv.x + 8 * 1}},
-                       {{baseMv.y, baseMv.x + 8 * 2}},
-                       {{baseMv.y, baseMv.x + 8 * 3}}};
+    const Mv mvs[4] = {{{baseMv.x + 8 * 0, baseMv.y}},
+                       {{baseMv.x + 8 * 1, baseMv.y}},
+                       {{baseMv.x + 8 * 2, baseMv.y}},
+                       {{baseMv.x + 8 * 3, baseMv.y}}};
     uint32_t costs[4];
     costs[0] = (uint32_t)svt_aom_fp_mv_err_cost(mvs[0], mv_cost_params);
     costs[1] = (uint32_t)svt_aom_fp_mv_err_cost(mvs[1], mv_cost_params);
