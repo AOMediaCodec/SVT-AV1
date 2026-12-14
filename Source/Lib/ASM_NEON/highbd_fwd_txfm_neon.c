@@ -3662,6 +3662,25 @@ static inline void fdct16x16_N4_neon(int32x4_t* buf0) {
     transpose_arrays_s32_4x4(buf1, buf0);
 }
 
+void svt_av1_fwd_txfm2d_16x16_N4_sub_dct_neon(const uint8_t* src, uint32_t src_stride, const uint8_t* pred,
+                                              uint32_t pred_stride, int32_t* coeff) {
+    int32x4_t buf[64];
+    for (int group = 0; group < 2; group++) {
+        for (int row = 0; row < 16; row++) {
+            const uint8x8_t s          = vld1_u8(src + row * src_stride + group * 8);
+            const uint8x8_t p          = vld1_u8(pred + row * pred_stride + group * 8);
+            const int16x8_t d          = vreinterpretq_s16_u16(vsubl_u8(s, p));
+            buf[group * 32 + row]      = vshll_n_s16(vget_low_s16(d), 2);
+            buf[group * 32 + row + 16] = vshll_n_s16(vget_high_s16(d), 2);
+        }
+    }
+    fdct16x16_N4_neon(buf);
+    for (int row = 0; row < 4; row++) {
+        vst1q_s32(coeff + row * 16, buf[row]);
+        memset(coeff + row * 16 + 4, 0, 12 * sizeof(*coeff));
+    }
+}
+
 void svt_av1_fwd_txfm2d_16x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int ud_flip, lr_flip;
