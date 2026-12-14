@@ -372,9 +372,7 @@ typedef struct MeContext {
     uint32_t*          p_best_mv16x16;
     uint32_t*          p_best_mv32x32;
     uint32_t*          p_best_mv64x64;
-    uint32_t           p_sad32x32[4];
     uint32_t           p_sad16x16[16];
-    uint32_t           p_sad8x8[64];
     uint32_t           p_sb_best_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SQUARE_PU_COUNT];
     uint32_t           p_sb_best_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SQUARE_PU_COUNT];
     uint32_t*          p_best_full_pel_mv8x8;
@@ -382,9 +380,7 @@ typedef struct MeContext {
     uint32_t*          p_best_full_pel_mv32x32;
     uint32_t*          p_best_full_pel_mv64x64;
     uint16_t*          p_eight_pos_sad16x16;
-    uint32_t           p_eight_sad32x32[4][8];
     uint32_t           p_eight_sad16x16[16][8];
-    uint32_t           p_eight_sad8x8[64][8];
     uint8_t            hme_search_method;
     uint8_t            me_search_method;
     bool               enable_hme_flag;

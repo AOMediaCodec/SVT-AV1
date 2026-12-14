@@ -29,7 +29,7 @@
 
 void svt_ext_sad_calculation_32x32_64x64_sse4_intrin(uint32_t* p_sad16x16, uint32_t* p_best_sad_32x32,
                                                      uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                     uint32_t* p_best_mv64x64, uint32_t mv, uint32_t* p_sad32x32) {
+                                                     uint32_t* p_best_mv64x64, uint32_t mv) {
     __m128i xmm_n1, sad32x32_greater_than_bitmask, sad32x32_less_than_or_eq_bitmask, best_sad32x32, best_mv_32x32,
         xmm_mv;
     __m128i sad_16x16_0_7_lo, sad_16x16_0_7_hi, sad_16x16_8_15_lo, sad_16x16_8_15_hi, xmm_sad64x64, xmm_sad64x64_total,
@@ -48,11 +48,6 @@ void svt_ext_sad_calculation_32x32_64x64_sse4_intrin(uint32_t* p_sad16x16, uint3
                                                _mm_unpackhi_epi64(sad_16x16_0_7_lo, sad_16x16_8_15_lo)),
                                  _mm_add_epi32(_mm_unpacklo_epi64(sad_16x16_0_7_hi, sad_16x16_8_15_hi),
                                                _mm_unpackhi_epi64(sad_16x16_0_7_hi, sad_16x16_8_15_hi)));
-
-    p_sad32x32[0] = _mm_extract_epi32(xmm_sad64x64, 0);
-    p_sad32x32[1] = _mm_extract_epi32(xmm_sad64x64, 1);
-    p_sad32x32[2] = _mm_extract_epi32(xmm_sad64x64, 2);
-    p_sad32x32[3] = _mm_extract_epi32(xmm_sad64x64, 3);
 
     xmm_sad64x64_total = _mm_add_epi32(_mm_srli_si128(xmm_sad64x64, 8), xmm_sad64x64);
 
@@ -2078,7 +2073,7 @@ void svt_ext_sad_calculation_8x8_16x16_sse4_1_intrin(uint8_t* src, uint32_t src_
                                                      uint32_t ref_stride, uint32_t* p_best_sad_8x8,
                                                      uint32_t* p_best_sad_16x16, uint32_t* p_best_mv8x8,
                                                      uint32_t* p_best_mv16x16, uint32_t mv, uint32_t* p_sad16x16,
-                                                     uint32_t* p_sad8x8, bool sub_sad) {
+                                                     bool sub_sad) {
     __m128i xmm_sad16x16, xmm_sad16x16_total, sad8x8_0_3;
     __m128i sad8x8_less_than_bitmask, best_mv8x8;
     __m128i best_sad8x8, xmm_best_sad8x8, xmm_best_mv8x8;
@@ -2147,7 +2142,6 @@ void svt_ext_sad_calculation_8x8_16x16_sse4_1_intrin(uint8_t* src, uint32_t src_
     }
 
     sad8x8_0_3 = _mm_packs_epi32(sad8x8_0_1, sad8x8_2_3);
-    _mm_storeu_si128((__m128i*)p_sad8x8, sad8x8_0_3);
 
     xmm_best_sad8x8 = _mm_loadu_si128((__m128i const*)p_best_sad_8x8);
     xmm_best_mv8x8  = _mm_loadu_si128((__m128i const*)p_best_mv8x8);
@@ -2172,8 +2166,7 @@ void svt_ext_sad_calculation_8x8_16x16_sse4_1_intrin(uint8_t* src, uint32_t src_
 void svt_ext_all_sad_calculation_8x8_16x16_sse4_1(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
                                                   uint32_t mv, uint32_t* p_best_sad_8x8, uint32_t* p_best_sad_16x16,
                                                   uint32_t* p_best_mv8x8, uint32_t* p_best_mv16x16,
-                                                  uint32_t p_eight_sad16x16[16][8], uint32_t p_eight_sad8x8[64][8],
-                                                  bool sub_sad) {
+                                                  uint32_t p_eight_sad16x16[16][8], bool sub_sad) {
     static const char offsets[16] = {0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15};
 
     //---- 16x16 : 0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 12, 13, 10, 11, 14, 15
@@ -2234,8 +2227,6 @@ void svt_ext_all_sad_calculation_8x8_16x16_sse4_1(uint8_t* src, uint32_t src_str
                     r += ref_stride;
                 }
             }
-
-            (void)p_eight_sad8x8;
 
             const __m128i minpos0 = _mm_minpos_epu16(sad0);
             const __m128i minpos1 = _mm_minpos_epu16(sad1);
@@ -3798,103 +3789,79 @@ uint32_t svt_nxm_sad_kernel_helper_sse4_1(const uint8_t* src, uint32_t src_strid
     return nxm_sad;
 }
 
+static INLINE void update_best_sad_of_eight_sse4_1(__m128i lo, __m128i hi, uint32_t mv, uint32_t* best_sad,
+                                                   uint32_t* best_mv) {
+    lo                     = _mm_or_si128(_mm_slli_epi32(lo, 3), _mm_setr_epi32(0, 1, 2, 3));
+    hi                     = _mm_or_si128(_mm_slli_epi32(hi, 3), _mm_setr_epi32(4, 5, 6, 7));
+    __m128i minimum        = _mm_min_epu32(lo, hi);
+    minimum                = _mm_min_epu32(minimum, _mm_shuffle_epi32(minimum, _MM_SHUFFLE(1, 0, 3, 2)));
+    minimum                = _mm_min_epu32(minimum, _mm_shuffle_epi32(minimum, _MM_SHUFFLE(2, 3, 0, 1)));
+    const uint32_t packed  = (uint32_t)_mm_cvtsi128_si32(minimum);
+    const uint32_t min_sad = packed >> 3;
+    if (min_sad < *best_sad) {
+        *best_sad = min_sad;
+        *best_mv  = (mv & 0xffff0000) | ((mv + (packed & 7)) & 0xffff);
+    }
+}
+
 void svt_ext_eight_sad_calculation_32x32_64x64_sse4_1(const uint32_t p_sad16x16[16][8], uint32_t* p_best_sad_32x32,
                                                       uint32_t* p_best_sad_64x64, uint32_t* p_best_mv32x32,
-                                                      uint32_t* p_best_mv64x64, uint32_t mv,
-                                                      uint32_t p_sad32x32[4][8]) {
+                                                      uint32_t* p_best_mv64x64, uint32_t mv) {
     __m128i       tmp0     = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[0]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[1]));
     __m128i       tmp1     = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[2]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[3]));
     const __m128i sad32_a1 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)p_sad32x32[0], sad32_a1);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[0] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[1] + 4)));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[2] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[3] + 4)));
     const __m128i sad32_a2 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)(p_sad32x32[0] + 4), sad32_a2);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[4]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[5]));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[6]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[7]));
     const __m128i sad32_b1 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)p_sad32x32[1], sad32_b1);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[4] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[5] + 4)));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[6] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[7] + 4)));
     const __m128i sad32_b2 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)(p_sad32x32[1] + 4), sad32_b2);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[8]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[9]));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[10]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[11]));
     const __m128i sad32_c1 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)p_sad32x32[2], sad32_c1);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[8] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[9] + 4)));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[10] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[11] + 4)));
     const __m128i sad32_c2 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)(p_sad32x32[2] + 4), sad32_c2);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[12]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[13]));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)p_sad16x16[14]),
                                            _mm_loadu_si128((__m128i const*)p_sad16x16[15]));
     const __m128i sad32_d1 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)p_sad32x32[3], sad32_d1);
 
     tmp0                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[12] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[13] + 4)));
     tmp1                   = _mm_add_epi32(_mm_loadu_si128((__m128i const*)(p_sad16x16[14] + 4)),
                                            _mm_loadu_si128((__m128i const*)(p_sad16x16[15] + 4)));
     const __m128i sad32_d2 = _mm_add_epi32(tmp0, tmp1);
-    _mm_storeu_si128((__m128i*)(p_sad32x32[3] + 4), sad32_d2);
 
-    DECLARE_ALIGNED(32, uint32_t, p_sad64x64[8]);
-    tmp0 = _mm_add_epi32(sad32_a1, sad32_b1);
-    tmp1 = _mm_add_epi32(sad32_c1, sad32_d1);
-    _mm_storeu_si128((__m128i*)p_sad64x64, _mm_add_epi32(tmp0, tmp1));
-    tmp0 = _mm_add_epi32(sad32_a2, sad32_b2);
-    tmp1 = _mm_add_epi32(sad32_c2, sad32_d2);
-    _mm_storeu_si128((__m128i*)(p_sad64x64 + 4), _mm_add_epi32(tmp0, tmp1));
-
-    DECLARE_ALIGNED(32, uint32_t, computed_idx[8]);
-    __m128i       search_idx = _mm_setr_epi32(0, 1, 2, 3);
-    const __m128i mv_sse     = _mm_set1_epi32(mv);
-    __m128i       new_mv_sse = _mm_add_epi32(search_idx, mv_sse);
-    new_mv_sse               = _mm_and_si128(new_mv_sse, _mm_set1_epi32(0xffff));
-    _mm_storeu_si128((__m128i*)computed_idx,
-                     _mm_or_si128(new_mv_sse, _mm_and_si128(mv_sse, _mm_set1_epi32(0xffff0000))));
-
-    search_idx = _mm_setr_epi32(4, 5, 6, 7);
-    new_mv_sse = _mm_add_epi32(search_idx, mv_sse);
-    new_mv_sse = _mm_and_si128(new_mv_sse, _mm_set1_epi32(0xffff));
-    _mm_storeu_si128((__m128i*)(computed_idx + 4),
-                     _mm_or_si128(new_mv_sse, _mm_and_si128(mv_sse, _mm_set1_epi32(0xffff0000))));
-
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 8; j++) {
-            if (p_sad32x32[i][j] < p_best_sad_32x32[i]) {
-                p_best_sad_32x32[i] = p_sad32x32[i][j];
-                p_best_mv32x32[i]   = computed_idx[j];
-            }
-        }
-    }
-
-    for (int j = 0; j < 8; j++) {
-        if (p_sad64x64[j] < p_best_sad_64x64[0]) {
-            p_best_sad_64x64[0] = p_sad64x64[j];
-            p_best_mv64x64[0]   = computed_idx[j];
-        }
-    }
+    const __m128i sad64_lo = _mm_add_epi32(_mm_add_epi32(sad32_a1, sad32_b1), _mm_add_epi32(sad32_c1, sad32_d1));
+    const __m128i sad64_hi = _mm_add_epi32(_mm_add_epi32(sad32_a2, sad32_b2), _mm_add_epi32(sad32_c2, sad32_d2));
+    update_best_sad_of_eight_sse4_1(sad32_a1, sad32_a2, mv, &p_best_sad_32x32[0], &p_best_mv32x32[0]);
+    update_best_sad_of_eight_sse4_1(sad32_b1, sad32_b2, mv, &p_best_sad_32x32[1], &p_best_mv32x32[1]);
+    update_best_sad_of_eight_sse4_1(sad32_c1, sad32_c2, mv, &p_best_sad_32x32[2], &p_best_mv32x32[2]);
+    update_best_sad_of_eight_sse4_1(sad32_d1, sad32_d2, mv, &p_best_sad_32x32[3], &p_best_mv32x32[3]);
+    update_best_sad_of_eight_sse4_1(sad64_lo, sad64_hi, mv, p_best_sad_64x64, p_best_mv64x64);
 }
 
 /* ---- SSE4.1 SAD: width-specialized kernels, height as argument ---- */
