@@ -3653,6 +3653,15 @@ static inline void load_buffer_16x4_in_16x16_flip(const int16_t* input, int32x4_
     load_buffer_4x4(input + 3 * 4, buf + 0 * 16, stride, 1);
 }
 
+static inline void fdct16x16_N4_neon(int32x4_t* buf0) {
+    int32x4_t buf1[16];
+    highbd_fdct16_N4_xn_neon(buf0, buf0, fwd_cos_bit_col[2][2], 4);
+    shift_right_2_round_s32_x4_N4(buf0, buf0);
+    transpose_16x4_in_16x16(buf0, buf1);
+    highbd_fdct16_N4_x4_neon(buf1, buf1, fwd_cos_bit_row[2][2]);
+    transpose_arrays_s32_4x4(buf1, buf0);
+}
+
 void svt_av1_fwd_txfm2d_16x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int ud_flip, lr_flip;
@@ -3665,11 +3674,7 @@ void svt_av1_fwd_txfm2d_16x16_N4_neon(int16_t* input, int32_t* output, uint32_t 
     switch (tx_type) {
     case DCT_DCT:
         load_buffer_16x16(input, buf0, stride, 0);
-        highbd_fdct16_N4_xn_neon(buf0, buf0, fwd_cos_bit_col[2][2], 4);
-        shift_right_2_round_s32_x4_N4(buf0, buf0);
-        transpose_16x4_in_16x16(buf0, buf1);
-        highbd_fdct16_N4_x4_neon(buf1, buf1, fwd_cos_bit_row[2][2]);
-        transpose_arrays_s32_4x4(buf1, buf0);
+        fdct16x16_N4_neon(buf0);
         write_buffer_16x16_N4(buf0, output);
         break;
     case ADST_DCT:
