@@ -547,6 +547,44 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(fwd_txfm_2d_N4_c_func),
                        ::testing::Values(fwd_txfm_2d_N4_avx2_func)));
 
+TEST(TplResidualDctSse41, matches_c) {
+    SVTRandom rnd(0, 255);
+    constexpr int src_stride = 37, pred_stride = 23;
+    uint8_t src[16 * src_stride + 1], pred[16 * pred_stride + 3];
+    int32_t ref[16 * 16], out[16 * 16];
+    for (int trial = 0; trial < 256; ++trial) {
+        for (int y = 0; y < 16; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                uint8_t s = rnd.Rand8(), p = rnd.Rand8();
+                switch (trial) {
+                case 0: p = s; break;
+                case 1:
+                    s = 255;
+                    p = 0;
+                    break;
+                case 2:
+                    s = 0;
+                    p = 255;
+                    break;
+                case 3:
+                    s = ((x + y) & 1) * 255;
+                    p = 255 - s;
+                    break;
+                }
+                src[1 + y * src_stride + x] = s;
+                pred[3 + y * pred_stride + x] = p;
+            }
+        }
+        std::fill_n(out, 16 * 16, INT32_MAX);
+        svt_av1_fwd_txfm2d_16x16_N4_sub_dct_c(
+            src + 1, src_stride, pred + 3, pred_stride, ref);
+        svt_av1_fwd_txfm2d_16x16_N4_sub_dct_sse4_1(
+            src + 1, src_stride, pred + 3, pred_stride, out);
+        for (int i = 0; i < 4 * 16; ++i)
+            ASSERT_EQ(ref[i], out[i]) << "trial=" << trial << " coeff=" << i;
+    }
+}
+
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, FwdTxfm2dAsmTest,
