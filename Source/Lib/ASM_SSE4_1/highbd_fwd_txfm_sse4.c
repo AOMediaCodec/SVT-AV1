@@ -13404,6 +13404,21 @@ void svt_av1_fwd_txfm2d_16x16_N4_sse4_1(int16_t* input, int32_t* coeff, uint32_t
     (void)bd;
 }
 
+void svt_av1_fwd_txfm2d_16x16_N4_sub_dct_sse4_1(const uint8_t* src, uint32_t src_stride, const uint8_t* pred,
+                                                uint32_t pred_stride, int32_t* coeff) {
+    DECLARE_ALIGNED(16, int16_t, diff[16 * 16]);
+    for (int row = 0; row < 16; row++) {
+        const __m128i s  = _mm_loadu_si128((const __m128i*)(src + row * src_stride));
+        const __m128i p  = _mm_loadu_si128((const __m128i*)(pred + row * pred_stride));
+        const __m128i lo = _mm_sub_epi16(_mm_cvtepu8_epi16(s), _mm_cvtepu8_epi16(p));
+        const __m128i hi = _mm_sub_epi16(_mm_cvtepu8_epi16(_mm_srli_si128(s, 8)),
+                                         _mm_cvtepu8_epi16(_mm_srli_si128(p, 8)));
+        _mm_storeu_si128((__m128i*)(diff + row * 16), lo);
+        _mm_storeu_si128((__m128i*)(diff + row * 16 + 8), hi);
+    }
+    svt_av1_fwd_txfm2d_16x16_N4_sse4_1(diff, coeff, 16, DCT_DCT, EB_EIGHT_BIT);
+}
+
 void svt_av1_fwd_txfm2d_64x64_N4_sse4_1(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     __m128i       in[1024] = {_mm_setzero_si128()};
