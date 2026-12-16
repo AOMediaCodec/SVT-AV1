@@ -1126,10 +1126,22 @@ enum {
 } UENUM1BYTE(DELTAQ_MODE);
 
 // These numbers are empirically obtained.
-static const int plane_rd_mult[REF_TYPES][PLANE_TYPES] = {
-    {17, 13},
-    {16, 10},
-};
+#if TUNE_CHROMA_SSIM
+static const int plane_rd_mult[2][REF_TYPES][PLANE_TYPES] = {{
+                                                                 {17, 13},
+                                                                 {16, 10},
+                                                             },
+                                                             {
+                                                                 {17, 13},
+                                                                 {16, 10},
+                                                             }};
+#else
+static const int plane_rd_mult[2][REF_TYPES][PLANE_TYPES] = {{{17, 20}, {16, 20}},
+                                                             {
+                                                                 {17, 13},
+                                                                 {16, 10},
+                                                             }};
+#endif
 
 /*
  * Reduce the number of non-zero quantized coefficients before getting to the main/complex RDOQ stage
@@ -1173,6 +1185,9 @@ static void svt_av1_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob, const QuantParam* qparam,
                                TxSize tx_size, TxType tx_type, bool is_inter, uint8_t use_sharpness,
                                uint8_t delta_q_present, uint8_t picture_qp, uint32_t lambda, int plane) {
+    SequenceControlSet*    scs        = pcs->scs;
+    bool                   allintra   = scs->allintra;
+    bool                   rtc        = scs->static_config.rtc;
     int                    sharpness  = 0; // No Sharpness
     const ScanOrder* const scan_order = get_scan_order(tx_size, tx_type);
     const int16_t*         scan       = scan_order->scan;
@@ -1203,7 +1218,7 @@ static void svt_av1_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
     const int      prm    = (is_inter && plane_type == PLANE_TYPE_Y && ctx->rdoq_ctrls.inter_y_rd_mult)
         ? ctx->rdoq_ctrls.inter_y_rd_mult
-        : plane_rd_mult[is_inter][plane_type];
+        : plane_rd_mult[allintra || rtc][is_inter][plane_type];
     const int64_t  rdmult = (((((int64_t)lambda * prm) * rweight) / 100) + 2) >> rshift;
     uint8_t* const levels = set_levels(ctx->md_levels_buf, width, height);
 
