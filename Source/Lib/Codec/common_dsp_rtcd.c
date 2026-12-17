@@ -38,7 +38,7 @@
 #elif defined(__APPLE__)
 #include <stdbool.h>
 #include <sys/sysctl.h>
-#elif defined(_MSC_VER)
+#elif defined(_WIN32)
 #include <windows.h>
 #endif
 #endif // ARCH_AARCH64
@@ -232,7 +232,7 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
     return flags;
 }
 
-#elif defined(_MSC_VER) // end __APPLE__
+#elif defined(_WIN32) // end __APPLE__
 
 // IsProcessorFeaturePresent() parameter documentation:
 // https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent#parameters
@@ -259,11 +259,27 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
     }
 #endif // defined(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)
 #endif // HAVE_NEON_DOTPROD
-    // No I8MM or SVE feature detection available on Windows at time of writing.
+// Support for the I8MM, SVE and SVE2 feature flags was added in Windows SDK
+// 26100.
+#if HAVE_NEON_I8MM && defined(PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE)
+    if (IsProcessorFeaturePresent(PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE)) {
+        flags |= EB_CPU_FLAGS_NEON_I8MM;
+    }
+#endif // HAVE_NEON_I8MM && defined(PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE)
+#if HAVE_SVE && defined(PF_ARM_SVE_INSTRUCTIONS_AVAILABLE)
+    if (IsProcessorFeaturePresent(PF_ARM_SVE_INSTRUCTIONS_AVAILABLE)) {
+        flags |= EB_CPU_FLAGS_SVE;
+    }
+#endif // HAVE_SVE && defined(PF_ARM_SVE_INSTRUCTIONS_AVAILABLE)
+#if HAVE_SVE2 && defined(PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE)
+    if (IsProcessorFeaturePresent(PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE)) {
+        flags |= EB_CPU_FLAGS_SVE2;
+    }
+#endif // HAVE_SVE2 && defined(PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE)
     return flags;
 }
 
-#else // end _MSC_VER
+#else // end _WIN32
 
 EbCpuFlags svt_aom_get_cpu_flags() {
     EbCpuFlags flags = 0;
