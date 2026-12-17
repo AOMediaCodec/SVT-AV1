@@ -1736,7 +1736,7 @@ static float vmaf_get_coherence_factor(float gcoh) {
 }
 
 static float vmaf_compute_combined_amount(PictureParentControlSet* pcs, uint32_t avg_mad, float gcoh) {
-    float per_qp     = vmaf_get_qp_amount(pcs->scs->static_config.qp);
+    float per_qp     = vmaf_get_qp_amount(pcs->effective_qp.qp);
     float spatial    = vmaf_get_spatial_amount(avg_mad);
     float coh_factor = vmaf_get_coherence_factor(gcoh);
 
@@ -1959,7 +1959,7 @@ static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentC
         luma, blur_plane, pic_width, pic_height, y_stride, flat_detail_thr);
     const int is_busy_frame = (flat_pixel_count < flat_pixel_target);
 
-    const int32_t delta_clip = vmaf_get_delta_clip((int32_t)pcs->scs->static_config.qp, is_busy_frame);
+    const int32_t delta_clip = vmaf_get_delta_clip((int32_t)pcs->effective_qp.qp, is_busy_frame);
     pcs->vmaf_max_delta      = delta_clip;
 
     /* Step 4: apply the unsharp mask in place, writing the sharpened luma back over the source. */
