@@ -1129,6 +1129,14 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
         EB_FREE_2D(obj->variance);
     }
 
+    if (obj->mean) {
+        EB_FREE_ARRAY(obj->mean);
+    }
+
+    if (obj->variance_q4) {
+        EB_FREE_2D(obj->variance_q4);
+    }
+
     if (obj->picture_histogram) {
         for (int region_in_picture_width_index = 0; region_in_picture_width_index < MAX_NUMBER_OF_REGIONS_IN_WIDTH;
              region_in_picture_width_index++) {
@@ -1236,6 +1244,8 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     object_ptr->enhanced_pic            = NULL;
     object_ptr->enhanced_downscaled_pic = NULL;
     object_ptr->enhanced_unscaled_pic   = NULL;
+    object_ptr->mean                    = NULL;
+    object_ptr->variance_q4             = NULL;
 
     if (init_data_ptr->color_format >= EB_YUV422) {
         EbPictureBufferDescInitData input_pic_buf_desc_init_data;
@@ -1278,6 +1288,11 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
             block_count = 1;
         }
         EB_MALLOC_2D(object_ptr->variance, object_ptr->b64_total_count, block_count);
+        if (init_data_ptr->static_config.enable_variance_boost &&
+            init_data_ptr->static_config.variance_boost_curve == 3) {
+            EB_CALLOC_ARRAY(object_ptr->mean, object_ptr->b64_total_count);
+            EB_MALLOC_2D(object_ptr->variance_q4, object_ptr->b64_total_count, block_count);
+        }
     }
     if (init_data_ptr->calc_hist) {
         EB_ALLOC_PTR_ARRAY(object_ptr->picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
