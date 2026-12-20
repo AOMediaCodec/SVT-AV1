@@ -886,7 +886,8 @@ typedef struct EbSvtAv1EncConfiguration {
      *  0: default curve
      *  1: low-medium contrast boost curve
      *  2: still picture curve, tuned for SSIMULACRA2 performance on the CID22 Validation Set
-     *  Default is 0. */
+     *  3: PQ HDR perceptual curve (Q4 fractional variance with Barten glare modulation)
+     *  Default is 0, or 3 when transfer_characteristics is EB_CICP_TC_SMPTE_2084. */
     uint8_t variance_boost_curve;
 
     /* @brief Frame-level luminance-based QP bias to improve quality in low luma scenarios

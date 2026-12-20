@@ -964,8 +964,8 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
 
-    if (config->variance_boost_curve > 2) {
-        SVT_ERROR("Variance Boost curve must be between 0 and 2\n");
+    if (config->variance_boost_curve > 3) {
+        SVT_ERROR("Variance Boost curve must be between 0 and 3\n");
         return_error = EB_ErrorBadParameter;
     }
 
@@ -1157,7 +1157,7 @@ EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr) {
     config_ptr->variance_boost_strength           = 2;
     config_ptr->variance_octile                   = 5;
     config_ptr->tf_strength                       = 3;
-    config_ptr->variance_boost_curve              = 0;
+    config_ptr->variance_boost_curve              = (uint8_t)DEFAULT;
     config_ptr->luminance_qp_bias                 = 0;
     config_ptr->sharpness                         = 0;
     config_ptr->lossless                          = false;
@@ -2442,7 +2442,7 @@ EB_API EbErrorType svt_av1_enc_parse_parameter(EbSvtAv1EncConfiguration* config_
             return_error = str_to_uint(value, &val, NULL);
             if (return_error == EB_ErrorNone) {
                 // add protection if the input param is roll-over
-                if (val > 255) {
+                if (val > 255 || (!strcmp(name, "variance-boost-curve") && val == (uint8_t)DEFAULT)) {
                     return EB_ErrorBadParameter;
                 }
                 *uint8_opts[i].out = val;
