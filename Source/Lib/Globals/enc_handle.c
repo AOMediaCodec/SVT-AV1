@@ -14,6 +14,7 @@
 /**************************************
  * Includes
  **************************************/
+#include <inttypes.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -3949,6 +3950,39 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
     }
 }
 
+static uint8_t select_super_block_size(const SequenceControlSet* scs, bool allintra, uint32_t qp) {
+    uint8_t super_block_size;
+    // when resize mode is used, use sb 64 because of a r2r when 128 is used
+    // In low delay mode, sb size is set to 64
+    // in 240P resolution, sb size is set to 64
+    if ((scs->static_config.fast_decode && qp <= 56 && !(scs->input_resolution <= INPUT_SIZE_360p_RANGE)) ||
+        scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
+        (scs->input_resolution == INPUT_SIZE_240p_RANGE) || scs->static_config.enable_variance_boost) {
+        super_block_size = 64;
+    } else if (allintra) {
+        if (scs->static_config.enc_mode <= ENC_M1) {
+            super_block_size = 128;
+        } else {
+            super_block_size = 64;
+        }
+    } else if (scs->static_config.enc_mode <= ENC_MR) {
+        super_block_size = 128;
+    } else if (scs->static_config.enc_mode <= ENC_M5) {
+        if (qp <= 57) {
+            super_block_size = 64;
+        } else {
+            super_block_size = 128;
+        }
+    } else {
+        super_block_size = 64;
+    }
+    // When switch frame is on, all renditions must have same super block size. See spec 5.5.1, 5.9.15.
+    if (scs->static_config.sframe_dist != 0 || scs->static_config.sframe_posi.sframe_posis) {
+        super_block_size = 64;
+    }
+    return super_block_size;
+}
+
 static void set_param_based_on_input(SequenceControlSet* scs) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
@@ -4118,34 +4152,26 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             update_look_ahead(scs);
         }
     }
-    // when resize mode is used, use sb 64 because of a r2r when 128 is used
-    // In low delay mode, sb size is set to 64
-    // in 240P resolution, sb size is set to 64
-    if ((scs->static_config.fast_decode && scs->static_config.qp <= 56 &&
-         !(scs->input_resolution <= INPUT_SIZE_360p_RANGE)) ||
-        scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
-        (scs->input_resolution == INPUT_SIZE_240p_RANGE) || scs->static_config.enable_variance_boost) {
-        scs->super_block_size = 64;
-    } else if (allintra) {
-        if (scs->static_config.enc_mode <= ENC_M1) {
-            scs->super_block_size = 128;
-        } else {
-            scs->super_block_size = 64;
+    scs->super_block_size = select_super_block_size(scs, allintra, scs->static_config.qp);
+    if (scs->static_config.quality_zones && scs->static_config.num_zones > 0 &&
+        scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF && !scs->static_config.lossless) {
+        for (uint16_t i = 0; i < scs->static_config.num_zones; i++) {
+            const SvtAv1QualityZone* zone    = &scs->static_config.quality_zones[i];
+            const uint8_t            zone_sb = select_super_block_size(scs, allintra, zone->qp);
+            if (zone_sb != scs->super_block_size) {
+                SVT_WARN("Zone %u (frames %" PRIu64 "-%" PRIu64
+                         ", qp %u) selects SB size %u while base qp %u fixes sequence "
+                         "SB size to %u; zone output may differ from a standalone encode\n",
+                         (unsigned)(i + 1),
+                         zone->start_frame,
+                         zone->end_frame,
+                         (unsigned)zone->qp,
+                         (unsigned)zone_sb,
+                         (unsigned)scs->static_config.qp,
+                         (unsigned)scs->super_block_size);
+                break;
+            }
         }
-    } else if (scs->static_config.enc_mode <= ENC_MR) {
-        scs->super_block_size = 128;
-    } else if (scs->static_config.enc_mode <= ENC_M5) {
-        if (scs->static_config.qp <= 57) {
-            scs->super_block_size = 64;
-        } else {
-            scs->super_block_size = 128;
-        }
-    } else {
-        scs->super_block_size = 64;
-    }
-    // When switch frame is on, all renditions must have same super block size. See spec 5.5.1, 5.9.15.
-    if (scs->static_config.sframe_dist != 0 || scs->static_config.sframe_posi.sframe_posis) {
-        scs->super_block_size = 64;
     }
     // Set config info related to SB size
     if (scs->super_block_size == 128) {
@@ -4906,6 +4932,22 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     // Runtime MG-size change: propagate caller's ceiling (0 = MG size fixed).
     scs->static_config.max_hierarchical_levels = config_struct->max_hierarchical_levels;
 
+    // Quality zones
+    if (scs->static_config.quality_zones) {
+        EB_FREE(scs->static_config.quality_zones);
+        scs->static_config.quality_zones = NULL;
+    }
+    scs->static_config.num_zones = config_struct->num_zones;
+    if (config_struct->quality_zones && config_struct->num_zones > 0) {
+        EB_NO_THROW_MALLOC(scs->static_config.quality_zones,
+                           sizeof(*scs->static_config.quality_zones) * config_struct->num_zones);
+        if (scs->static_config.quality_zones) {
+            memcpy(scs->static_config.quality_zones,
+                   config_struct->quality_zones,
+                   sizeof(*scs->static_config.quality_zones) * config_struct->num_zones);
+        }
+    }
+
     // Application-managed LTR addresses references by frame_id so a decoder can
     // detect a DPB that has diverged from the encoder's under loss. Enabled only
     // for LTR; every other configuration keeps the flag clear.
@@ -5069,6 +5111,12 @@ EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_c
         EB_FREE(config_struct->sframe_posi.sframe_posis);
     }
     memset(&config_struct->sframe_posi, 0, sizeof(SvtAv1SFramePositions));
+
+    if (config_struct->quality_zones) {
+        EB_FREE(config_struct->quality_zones);
+        config_struct->quality_zones = NULL;
+    }
+    config_struct->num_zones = 0;
 
     return return_error;
 }

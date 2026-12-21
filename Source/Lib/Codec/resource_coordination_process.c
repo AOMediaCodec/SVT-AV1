@@ -437,7 +437,7 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->delta_q_params.delta_q_present   = 1;
     frm_hdr->delta_lf_params.delta_lf_present = 0;
 
-    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
+    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res(pcs->effective_qp.qp,
                                                           pcs->scs->static_config.enable_variance_boost);
 
     frm_hdr->delta_lf_params.delta_lf_present = 0;
@@ -1350,6 +1350,7 @@ EbErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         } else {
             pcs->picture_number = context_ptr->picture_number;
         }
+        pcs->effective_qp = svt_av1_get_effective_qp(scs, pcs->picture_number);
         if (scs->passes == 2 && !context_ptr->end_of_sequence_flag && scs->static_config.pass == ENC_SECOND_PASS &&
             scs->static_config.rate_control_mode) {
             pcs->stat_struct = (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->stat_struct;
@@ -1369,7 +1370,7 @@ EbErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
             }
         } else {
             pcs->qp_on_the_fly = false;
-            pcs->picture_qp    = (uint8_t)scs->static_config.qp;
+            pcs->picture_qp    = pcs->effective_qp.qp;
         }
         pcs->sframe_qp_offset = 0;
 

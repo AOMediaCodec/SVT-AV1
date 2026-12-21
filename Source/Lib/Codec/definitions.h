@@ -2232,6 +2232,11 @@ typedef struct SrcVarCtx {
     unsigned int (*vf)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, unsigned int* sse);
 } SrcVarCtx;
 
+typedef struct SvtAv1EffectiveQp {
+    uint8_t qp;
+    uint8_t extended_crf_qindex_offset;
+} SvtAv1EffectiveQp;
+
 #ifdef __cplusplus
 }
 #endif
