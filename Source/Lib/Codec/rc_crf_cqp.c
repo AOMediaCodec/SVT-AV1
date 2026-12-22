@@ -465,14 +465,18 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
     PictureParentControlSet* ppcs     = pcs->ppcs;
     QuantizationParams*      q_params = &ppcs->frm_hdr.quantization_params;
 
-    uint8_t scs_qp = ppcs->is_startup_gop ? clamp_qp(scs, scs->static_config.qp + scs->static_config.startup_qp_offset)
-                                          : (uint8_t)scs->static_config.qp;
-    int     scs_qindex = clamp_qindex(scs, quantizer_to_qindex[scs_qp] + scs->static_config.extended_crf_qindex_offset);
+    const int crf_qindex_offset = scs->static_config.extended_crf_qindex_offset;
+    const int base_qindex       = clamp_qindex(scs, quantizer_to_qindex[scs->static_config.qp] + crf_qindex_offset);
+    int       scs_qindex        = base_qindex;
+    if (ppcs->is_startup_gop) {
+        const uint8_t startup_qp = clamp_qp(scs, scs->static_config.qp + scs->static_config.startup_qp_offset);
+        scs_qindex               = clamp_qindex(scs, quantizer_to_qindex[startup_qp] + crf_qindex_offset);
+    }
 
     // if RC mode is 0, fixed QP is used
     // QP scaling based on POC number for Flat IPPP structure
     if (ppcs->seq_param_changed) {
-        rc->active_worst_quality = scs_qindex;
+        rc->active_worst_quality = base_qindex;
     }
 
     int32_t new_qindex = scs_qindex;
@@ -483,10 +487,15 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             // if CRF
             if (ppcs->tpl_ctrls.enable) {
                 if (pcs->picture_number == 0) {
-                    rc->active_worst_quality = scs_qindex;
+                    rc->active_worst_quality = base_qindex;
                     svt_av1_rc_init(scs);
                 }
-                new_qindex = crf_qindex_calc(pcs, rc, rc->active_worst_quality);
+                // Apply the startup offset to this picture without persisting it in rate control.
+                int active_worst_quality = rc->active_worst_quality;
+                if (scs_qindex != base_qindex) {
+                    active_worst_quality = clamp_qindex(scs, active_worst_quality + scs_qindex - base_qindex);
+                }
+                new_qindex = crf_qindex_calc(pcs, rc, active_worst_quality);
             } else { // if CQP
                 new_qindex = cqp_qindex_calc(pcs, scs_qindex);
             }
