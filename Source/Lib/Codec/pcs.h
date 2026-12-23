@@ -190,6 +190,12 @@ typedef struct SbRcFrame {
     double  size_ratio; // estimated size of the coded mix relative to the plan
 } SbRcFrame;
 
+// Key frame repair (rc_rtc_cbr.c): the band of superblocks a frame refines
+typedef struct KfRepair {
+    int start; // the band may wrap around the end of the frame
+    int count; // 0: the frame is coded as usual
+} KfRepair;
+
 typedef struct PictureControlSet {
     /*!< Pointer to the dtor of the struct*/
     EbDctor                    dctor;
@@ -1163,6 +1169,7 @@ typedef struct PictureParentControlSet {
     uint64_t    pcs_total_rate;
     uint64_t    size_units; // frame-size predictor units of the coded frame (see rc_rtc_cbr.c)
     SbRcFrame   sb_rc; // sb_rate_control
+    KfRepair    kf_repair;
     uint8_t     first_pass_done;
     uint8_t     first_frame_in_minigop;
     TplControls tpl_ctrls;
