@@ -602,7 +602,9 @@ void svt_av1_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) 
     // as it is attempted always in CBR mode - make it consistent and not mix with other AQ
     // NOTE: with SB size 128 none of AQ will be used because of this
     if (scs->enc_ctx->rc_cfg.mode == AOM_CBR) {
-        if (ppcs->cyclic_refresh.apply_cyclic_refresh) {
+        if (ppcs->kf_repair.count) {
+            svt_av1_rc_kf_repair_sb_qindex(pcs);
+        } else if (ppcs->cyclic_refresh.apply_cyclic_refresh) {
             cyclic_sb_qp_assignment(pcs);
         } else {
             for (int sb_addr = 0; sb_addr < pcs->sb_total_count; ++sb_addr) {

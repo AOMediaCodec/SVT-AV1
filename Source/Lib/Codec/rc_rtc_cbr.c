@@ -582,6 +582,91 @@ static double rtc_initial_inter_rcf(PictureControlSet* pcs) {
     return fclamp(0.7 * scale, 0.2, 0.7);
 }
 
+// Key frame repair. A key frame held to its cap can leave detailed content far coarser than the bitrate sustains. While
+// the picture moves, the inter frames after it are then coded at a qindex too high to bring the detail back, and spend
+// their bits without repairing it. Instead, the frames after such a key frame refine it band by band: each spends its
+// target on as many superblocks as that codes at KF_REPAIR_QINDEX and leaves the rest at the worst quality, where motion
+// compensation carries what is already refined. A second pass takes what moved past the band in the first.
+#define KF_REPAIR_QINDEX 100 // much above, residuals over a coarse reference mostly quantize to zero
+// Seconds of the bitrate the picture costs at that qindex: below, inter frames afford it by themselves; above, the repair
+// takes too long
+#define KF_REPAIR_MIN_SECONDS 0.25
+#define KF_REPAIR_MAX_SECONDS 0.45
+#define KF_REPAIR_MIN_QINDEX_GAIN 40 // the key frame is coarser than the repair by more than this
+#define KF_REPAIR_EXTRA_PASSES 1
+#define KF_REPAIR_SB_BITS_RATE 0.3
+#define KF_REPAIR_MAX_B64_SAD (64 * 64) // motion search SAD of an unchanged 64x64 block
+
+// Decide after a key frame whether the frames that follow repair it
+static void kf_repair_start(PictureParentControlSet* ppcs) {
+    SequenceControlSet* scs = ppcs->scs;
+    RATE_CONTROL*       rc  = &scs->enc_ctx->rc;
+
+    rc->kf_repair_left = 0;
+    if (scs->enc_ctx->rc_cfg.mode != AOM_CBR || scs->super_block_size != 64 || ppcs->hierarchical_levels > 0 ||
+        rc->best_quality > KF_REPAIR_QINDEX ||
+        ppcs->frm_hdr.quantization_params.base_q_idx <= KF_REPAIR_QINDEX + KF_REPAIR_MIN_QINDEX_GAIN) {
+        return;
+    }
+    const double second = (double)rc->avg_frame_bandwidth * ppcs->frame_rate_numerator / ppcs->frame_rate_denominator;
+    const double bits = rtc_key_frame_bits(ppcs, svt_av1_convert_qindex_to_q(KF_REPAIR_QINDEX, scs->encoder_bit_depth));
+    if (bits < KF_REPAIR_MIN_SECONDS * second || bits > KF_REPAIR_MAX_SECONDS * second) {
+        return;
+    }
+    rc->kf_repair_left    = ppcs->b64_total_count;
+    rc->kf_repair_passes  = KF_REPAIR_EXTRA_PASSES;
+    rc->kf_repair_pos     = 0;
+    rc->kf_repair_sb_bits = AOMMAX(bits / ppcs->b64_total_count, 1.0);
+}
+
+// Most of the picture moves and is otherwise unchanged, as a scrolled page is, so that motion compensation keeps what is
+// refined. Content that changes as it moves would lose it, and what holds still is left to the cyclic refresh.
+static bool kf_repair_motion(const PictureParentControlSet* ppcs) {
+    const uint32_t total = ppcs->b64_total_count;
+    uint32_t       still = 0, unchanged = 0;
+    for (uint32_t i = 0; i < total; i++) {
+        const Mv mv = ppcs->pa_me_data->me_results[i]->me_mv_array[0];
+        still += ABS(mv.x) <= 1 && ABS(mv.y) <= 1;
+        unchanged += ppcs->me_8x8_distortion[i] < KF_REPAIR_MAX_B64_SAD;
+    }
+    return still * 2 < total && unchanged * 4 > total * 3;
+}
+
+// The qindex of an inter frame that repairs, with its band set, or qindex itself
+static int kf_repair_frame(PictureParentControlSet* ppcs, int qindex) {
+    RATE_CONTROL* rc = &ppcs->scs->enc_ctx->rc;
+
+    ppcs->kf_repair = (KfRepair){0};
+    if (rc->kf_repair_left <= 0 || ppcs->slice_type == I_SLICE || ppcs->hierarchical_levels > 0 ||
+        !kf_repair_motion(ppcs)) {
+        return qindex;
+    }
+    if (qindex <= KF_REPAIR_QINDEX || rc->kf_repair_pos >= ppcs->b64_total_count) {
+        // The whole frame affords it, or the frame size changed
+        rc->kf_repair_left = 0;
+        return qindex;
+    }
+    ppcs->kf_repair.start = rc->kf_repair_pos;
+    ppcs->kf_repair.count = (int)CLIP3(1, rc->kf_repair_left, ppcs->this_frame_target / rc->kf_repair_sb_bits);
+    ppcs->cyclic_refresh.apply_cyclic_refresh = 0;
+    return KF_REPAIR_QINDEX;
+}
+
+void svt_av1_rc_kf_repair_sb_qindex(PictureControlSet* pcs) {
+    const PictureParentControlSet* ppcs  = pcs->ppcs;
+    FrameHeader*                   hdr   = &pcs->ppcs->frm_hdr;
+    const int                      total = pcs->sb_total_count;
+    const int                      worst = ppcs->scs->enc_ctx->rc.worst_quality;
+
+    hdr->delta_q_params.delta_q_present = 1;
+    for (int i = 0; i < total; i++) {
+        const int from_start         = (i - ppcs->kf_repair.start + total) % total;
+        pcs->sb_ptr_array[i]->qindex = (uint8_t)(from_start < ppcs->kf_repair.count
+                                                     ? hdr->quantization_params.base_q_idx
+                                                     : worst);
+    }
+}
+
 void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
@@ -674,7 +759,7 @@ void svt_av1_rc_calc_qindex_rtc_cbr(PictureControlSet* pcs) {
         svt_aom_dynamic_resize_decision(ppcs);
     }
 
-    int qindex = calculate_qindex(pcs, scs);
+    int qindex = kf_repair_frame(ppcs, calculate_qindex(pcs, scs));
 
     if (ppcs->cyclic_refresh.apply_cyclic_refresh) {
         // compute CR qdeltas with final qindex
@@ -841,6 +926,11 @@ bool svt_av1_rc_recode_decision_rtc_cbr(PictureControlSet* pcs) {
         return false;
     }
 
+    // A key frame repair sizes its own frames
+    if (ppcs->kf_repair.count) {
+        return false;
+    }
+
     // Can't reduce frame size if already on worst quality
     if (ppcs->frm_hdr.quantization_params.base_q_idx >= rc->worst_quality) {
         return false;
@@ -929,6 +1019,25 @@ static bool rtc_frame_skips_allowed(PictureParentControlSet* ppcs) {
     return recent_sustained_overload;
 }
 
+static void kf_repair_update(PictureParentControlSet* ppcs) {
+    RATE_CONTROL* rc    = &ppcs->scs->enc_ctx->rc;
+    const int     count = ppcs->kf_repair.count;
+    const int     size  = ppcs->projected_frame_size;
+    const int     total = ppcs->b64_total_count;
+
+    rc->kf_repair_sb_bits += KF_REPAIR_SB_BITS_RATE * (AOMMAX((double)size / count, 200.0) - rc->kf_repair_sb_bits);
+    rc->kf_repair_pos = (rc->kf_repair_pos + count) % total;
+    rc->kf_repair_left -= count;
+    if (rc->kf_repair_left <= 0 && rc->kf_repair_passes > 0) {
+        rc->kf_repair_left = total;
+        rc->kf_repair_passes--;
+    }
+    // The rate correction factors learn what the whole frame costs at this qindex, for the frames after the repair
+    ppcs->projected_frame_size = (int)AOMMIN((double)size * total / count, (double)INT32_MAX);
+    rtc_update_rate_correction_factors(ppcs);
+    ppcs->projected_frame_size = size;
+}
+
 void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
     RATE_CONTROL* rc      = &ppcs->scs->enc_ctx->rc;
     FrameHeader*  frm_hdr = &ppcs->frm_hdr;
@@ -938,7 +1047,14 @@ void svt_av1_rc_postencode_update_rtc_cbr(PictureParentControlSet* ppcs) {
     rtc_update_size_unit_bits(ppcs);
 
     // Post encode loop adjustment of Q prediction.
-    rtc_update_rate_correction_factors(ppcs);
+    if (ppcs->kf_repair.count) {
+        kf_repair_update(ppcs);
+    } else {
+        rtc_update_rate_correction_factors(ppcs);
+    }
+    if (frm_hdr->frame_type == KEY_FRAME) {
+        kf_repair_start(ppcs);
+    }
 
     rtc_update_buffer_level(ppcs, ppcs->projected_frame_size);
     if (rtc_frame_skips_allowed(ppcs)) {

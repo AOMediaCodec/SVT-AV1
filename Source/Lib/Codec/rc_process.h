@@ -219,6 +219,12 @@ typedef struct RATE_CONTROL {
     // sb_rate_control: sb_rc_model_bits() per [intra][qindex], filled on first use
     uint16_t sb_rc_model_bits[2][QINDEX_RANGE][STAT8_BINS];
     bool     sb_rc_model_valid[2][QINDEX_RANGE];
+
+    // Key frame repair (rc_rtc_cbr.c)
+    int    kf_repair_left; // superblocks left in this pass, 0 when no repair is due
+    int    kf_repair_passes; // passes left after this one
+    int    kf_repair_pos; // next superblock
+    double kf_repair_sb_bits; // running average of the bits per refined superblock
 } RATE_CONTROL;
 
 /**************************************
@@ -288,6 +294,7 @@ void svt_aom_dynamic_resize_decision(struct PictureParentControlSet* pcs);
 
 // RTC CBR
 void svt_av1_rc_calc_qindex_rtc_cbr(struct PictureControlSet* pcs);
+void svt_av1_rc_kf_repair_sb_qindex(struct PictureControlSet* pcs);
 void svt_av1_rc_postencode_update_rtc_cbr(struct PictureParentControlSet* ppcs);
 bool svt_av1_rc_recode_decision_rtc_cbr(struct PictureControlSet* pcs);
 // Superblock-level frame-size control (sb_rate_control)
