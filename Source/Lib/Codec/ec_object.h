@@ -45,6 +45,15 @@ EbErrorType svt_aom_bitstream_ctor(Bitstream* bitstream_ptr, uint32_t buffer_siz
 
 void svt_aom_bitstream_reset(Bitstream* bitstream_ptr);
 
+// Upper bound on the bytes needed to write a sequence header OBU or a frame header (including the
+// tile group header). The largest frame header, with film grain, global motion on every reference,
+// segmentation and explicit tile sizes, is estimated at about 600 bytes.
+#define MAX_HEADER_OBU_SIZE 1024
+
+/*Grows the bitstream buffer if needed so that at least min_free bytes can be written to it.
+  The buffer must be owned by the bitstream, not borrowed from an output packet.*/
+EbErrorType svt_aom_bitstream_reserve(Bitstream* bitstream_ptr, uint32_t min_free);
+
 int svt_aom_bitstream_get_bytes_count(const Bitstream* bitstream_ptr);
 
 // copy size bytes from bistream_ptr to dst

@@ -364,6 +364,20 @@ static EbErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* b
     return return_error;
 }
 
+// Upper bound on the bytes needed to write all the metadata OBUs of a frame
+static uint32_t get_metadata_obu_size(const SvtMetadataArrayT* metadata) {
+    uint32_t size = 0;
+    if (metadata && metadata->metadata_array) {
+        for (size_t i = 0; i < metadata->sz; i++) {
+            if (metadata->metadata_array[i]) {
+                // OBU header, length field (up to 5 bytes), metadata type and trailing bits
+                size += (uint32_t)metadata->metadata_array[i]->sz + 1 + 5 + 1 + 1;
+            }
+        }
+    }
+    return size;
+}
+
 // output_stream_ptr is the buffer of the hidden frame being shown, and holds that frame's metadata
 static EbErrorType encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEntry* queue_entry_ptr,
                                         EbBufferHeaderType* output_stream_ptr) {
@@ -811,6 +825,10 @@ EbErrorType svt_aom_packetization_kernel_iter(void* context) {
     }
     // Reset the Bitstream before writing to it
     svt_aom_bitstream_reset(pcs->bitstream_ptr);
+
+    // The buffer is sized from the frame area, which can be less than the SPS and metadata need
+    svt_aom_bitstream_reserve(pcs->bitstream_ptr,
+                              MAX_HEADER_OBU_SIZE + get_metadata_obu_size(pcs->ppcs->input_ptr->metadata));
 
     // Code the SPS
     if (frm_hdr->frame_type == KEY_FRAME) {

@@ -402,6 +402,71 @@ TEST_P(SmallResEncodeTest, encode_one_frame) {
     ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit_handle(ctxt.enc_handle));
 }
 
+// The superres recode loop writes a trial frame header before the final one.
+// With film grain, that header is larger than the bitstream buffer of a tiny
+// frame.
+TEST(SmallResSuperresTest, RecodeWithFilmGrain) {
+    constexpr uint32_t kDim = 16;
+    constexpr int kFrames = 6;
+    svt_av1_test::SvtAv1Context ctxt{};
+    ASSERT_EQ(EB_ErrorNone,
+              svt_av1_enc_init_handle(&ctxt.enc_handle, &ctxt.enc_params));
+    ctxt.enc_params.source_width = kDim;
+    ctxt.enc_params.source_height = kDim;
+    ctxt.enc_params.encoder_bit_depth = 8;
+    ctxt.enc_params.encoder_color_format = EB_YUV420;
+    ctxt.enc_params.enc_mode = 6;
+    ctxt.enc_params.qp = 50;
+    ctxt.enc_params.pred_structure = RANDOM_ACCESS;
+    ctxt.enc_params.superres_mode = SUPERRES_AUTO;
+    ctxt.enc_params.film_grain_denoise_strength = 50;
+    ASSERT_EQ(EB_ErrorNone,
+              svt_av1_enc_set_parameter(ctxt.enc_handle, &ctxt.enc_params));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_init(ctxt.enc_handle));
+
+    std::vector<uint8_t> luma(kDim * kDim);
+    std::vector<uint8_t> chroma(kDim * kDim / 4, 128);
+    uint32_t noise = 1;
+    for (int f = 0; f < kFrames; ++f) {
+        for (size_t i = 0; i < luma.size(); ++i) {
+            noise = noise * 1103515245u + 12345u;
+            luma[i] = (uint8_t)(i * 7 + f * 13 + (noise >> 16) % 40);
+        }
+        EbSvtIOFormat pic{};
+        pic.luma = luma.data();
+        pic.cb = chroma.data();
+        pic.cr = chroma.data();
+        pic.y_stride = kDim;
+        pic.cb_stride = kDim / 2;
+        pic.cr_stride = kDim / 2;
+        EbBufferHeaderType in{};
+        in.size = sizeof(in);
+        in.p_buffer = reinterpret_cast<uint8_t *>(&pic);
+        in.n_filled_len = (uint32_t)(luma.size() + 2 * chroma.size());
+        in.pts = f;
+        in.pic_type = EB_AV1_INVALID_PICTURE;
+        ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(ctxt.enc_handle, &in));
+    }
+    EbBufferHeaderType eos{};
+    eos.size = sizeof(eos);
+    eos.flags = EB_BUFFERFLAG_EOS;
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(ctxt.enc_handle, &eos));
+
+    int packets = 0;
+    bool got_eos = false;
+    EbBufferHeaderType *out = nullptr;
+    while (!got_eos &&
+           svt_av1_enc_get_packet(ctxt.enc_handle, &out, 1) == EB_ErrorNone) {
+        got_eos = (out->flags & EB_BUFFERFLAG_EOS) != 0;
+        packets += out->n_filled_len > 0;
+        svt_av1_enc_release_out_buffer(&out);
+    }
+    EXPECT_TRUE(got_eos);
+    EXPECT_EQ(kFrames, packets);
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit(ctxt.enc_handle));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit_handle(ctxt.enc_handle));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     SmallResolutions, SmallResEncodeTest,
     ::testing::Values(SmallResParam{1, 1},    // minimum possible
