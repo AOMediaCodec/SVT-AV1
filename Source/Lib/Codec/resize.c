@@ -2087,10 +2087,9 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
         do_resize = true;
     }
 
-    if (spr_params.superres_denom != SCALE_NUMERATOR) {
-        pcs->superres_denom         = spr_params.superres_denom;
-        pcs->frame_superres_enabled = true;
-    }
+    // A previous coding loop may have used super-res, so also clear these when it is off
+    pcs->superres_denom         = spr_params.superres_denom;
+    pcs->frame_superres_enabled = spr_params.superres_denom != SCALE_NUMERATOR;
 
     if (do_resize) {
         // Allocate downsampled picture buffer descriptor
