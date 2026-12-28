@@ -559,10 +559,29 @@ EbErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
     return EB_ErrorNone;
 }
 
-void svt_run_once(OnceType* once_control, OnceFn init_routine) {
+#ifndef _WIN32
+typedef struct OnceCall {
+    OnceFn init_routine;
+    void*  arg;
+} OnceCall;
+
+// pthread_once() routines take no argument but run on the calling thread, so the
+// argument is handed over through a thread-local slot.
+static __thread const OnceCall* current_once_call;
+
+static void run_current_once_call(void) {
+    current_once_call->init_routine(current_once_call->arg);
+}
+#endif
+
+void svt_run_once(OnceType* once_control, OnceFn init_routine, void* arg) {
 #ifdef _WIN32
-    InitOnceExecuteOnce(once_control, init_routine, NULL, NULL);
+    InitOnceExecuteOnce(once_control, init_routine, arg, NULL);
 #else
-    pthread_once(once_control, init_routine);
+    const OnceCall  call  = {init_routine, arg};
+    const OnceCall* outer = current_once_call; // non-NULL when called from inside a once routine
+    current_once_call     = &call;
+    pthread_once(once_control, run_current_once_call);
+    current_once_call = outer;
 #endif
 }
