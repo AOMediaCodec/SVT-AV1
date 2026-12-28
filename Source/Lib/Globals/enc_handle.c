@@ -800,6 +800,10 @@ static EbErrorType load_default_buffer_configuration_settings(SequenceControlSet
         const EbCpuFlags cpu_flags        = svt_aom_get_cpu_flags();
         const EbCpuFlags cpu_flags_to_use = svt_aom_get_cpu_flags_to_use();
         scs->static_config.use_cpu_flags &= cpu_flags_to_use;
+#if CONFIG_ARM_NEON_IS_GUARANTEED
+        // Matches the RTCD setup, which keeps Neon selected.
+        scs->static_config.use_cpu_flags |= EB_CPU_FLAGS_NEON;
+#endif
         SVT_INFO("[asm level on system : up to %s]\n", get_asm_level_name_str(cpu_flags));
         SVT_INFO("[asm level selected : up to %s]\n", get_asm_level_name_str(scs->static_config.use_cpu_flags));
 #else

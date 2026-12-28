@@ -522,6 +522,10 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     flags = 0;
     //to use C: flags=0
 #endif
+#if CONFIG_ARM_NEON_IS_GUARANTEED
+    // SET_FUNCTIONS_NEON registers no C fallback, so Neon cannot be deselected.
+    flags |= EB_CPU_FLAGS_NEON;
+#endif
 
 #ifdef ARCH_X86_64
     SET_SSE41_AVX2(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_sse4_1, svt_aom_blend_a64_mask_avx2);
