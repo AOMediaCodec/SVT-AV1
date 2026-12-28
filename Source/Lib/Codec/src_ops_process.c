@@ -184,6 +184,12 @@ static void tpl_prep_info(PictureParentControlSet* pcs) {
 }
 #endif // CONFIG_ENABLE_TPL
 
+// Row length of tpl_stats in synthesis blocks. Rounds up like result_model_store(), which gives a partial block at
+// the right edge its own entry; truncating misaddresses every later row when that block exists.
+static inline int tpl_stats_stride(int mi_cols, int shift) {
+    return (mi_cols + (1 << shift) - 1) >> shift;
+}
+
 // Generate lambda factor to tune lambda based on TPL stats
 void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep_cost_base) {
     Av1Common*   cm                    = pcs->av1_cm;
@@ -197,7 +203,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
     const int    num_mi_h              = mi_size_high[block_size];
     const int    num_cols              = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     const int    num_rows              = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
-    const int    stride                = mi_cols_sr >> tpl_synth_size_offset;
+    const int    stride                = tpl_stats_stride(mi_cols_sr, tpl_synth_size_offset);
     const double c                     = 1.2;
 
     if (!pcs->pa_me_data->tpl_stats_valid) {
@@ -1580,8 +1586,9 @@ static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, 
             for (int idy = 0; idy < mi_height; idy += step) {
                 for (int idx = 0; idx < mi_width; idx += step) {
                     TplStats* ref_tpl_stats_ptr =
-                        ref_pcs_ptr->pa_me_data->tpl_stats[((ref_mi_row + idy) >> shift) * (mi_cols_sr >> shift) +
-                                                           ((ref_mi_col + idx) >> shift)];
+                        ref_pcs_ptr->pa_me_data
+                            ->tpl_stats[((ref_mi_row + idy) >> shift) * tpl_stats_stride(mi_cols_sr, shift) +
+                                        ((ref_mi_col + idx) >> shift)];
                     ref_tpl_stats_ptr->mc_dep_dist += ((cur_dep_dist + mc_dep_dist) * overlap_area) / pix_num;
                     ref_tpl_stats_ptr->mc_dep_rate += ((delta_rate + mc_dep_rate) * overlap_area) / pix_num;
                     assert(overlap_area >= 0);
@@ -1612,8 +1619,9 @@ static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_T
 
     for (int idy = 0; idy < mi_height; idy += step) {
         for (int idx = 0; idx < mi_width; idx += step) {
-            TplStats* tpl_stats_ptr = pcs->pa_me_data->tpl_stats[(((mi_row + idy) >> shift) * (mi_cols_sr >> shift)) +
-                                                                 ((mi_col + idx) >> shift)];
+            TplStats* tpl_stats_ptr =
+                pcs->pa_me_data->tpl_stats[(((mi_row + idy) >> shift) * tpl_stats_stride(mi_cols_sr, shift)) +
+                                           ((mi_col + idx) >> shift)];
 
             while (i < frames_in_sw && pic_num[i] != tpl_stats_ptr->ref_frame_poc) {
                 i++;
@@ -1671,7 +1679,7 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
         for (int row = 0; row < cm->mi_rows; row += step) {
             for (int col = 0; col < mi_cols_sr; col += col_step_sr) {
                 TplStats* tpl_stats_ptr =
-                    pcs->pa_me_data->tpl_stats[(row >> shift) * (mi_cols_sr >> shift) + (col >> shift)];
+                    pcs->pa_me_data->tpl_stats[(row >> shift) * tpl_stats_stride(mi_cols_sr, shift) + (col >> shift)];
                 int64_t mc_dep_delta = RDCOST(
                     pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                 recrf_dist_base_sum += tpl_stats_ptr->recrf_dist;
@@ -1737,7 +1745,7 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
                         continue;
                     }
 
-                    int       index         = (row >> shift) * (mi_cols_sr >> shift) + (col >> shift);
+                    int       index         = (row >> shift) * tpl_stats_stride(mi_cols_sr, shift) + (col >> shift);
                     TplStats* tpl_stats_ptr = pcs->pa_me_data->tpl_stats[index];
                     int64_t   mc_dep_delta  = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
@@ -1999,7 +2007,8 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
             for (int row = 0; row < cm->mi_rows; row += step) {
                 for (int col = 0; col < mi_cols_sr; col += step) {
                     TplStats* tpl_stats_ptr =
-                        pcs_ptr_tmp->pa_me_data->tpl_stats[(row >> shift) * (mi_cols_sr >> shift) + (col >> shift)];
+                        pcs_ptr_tmp->pa_me_data
+                            ->tpl_stats[(row >> shift) * tpl_stats_stride(mi_cols_sr, shift) + (col >> shift)];
                     int64_t mc_dep_delta = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     intra_cost_base += (tpl_stats_ptr->recrf_dist << RDDIV_BITS);
