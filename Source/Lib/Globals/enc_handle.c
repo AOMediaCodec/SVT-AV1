@@ -1363,7 +1363,12 @@ void init_ii_masks(void);
 void svt_aom_init_iscan(void);
 void svt_aom_build_tx_org(void);
 
+// Once routines take no argument, so the first encoder's CPU flags are passed through here.
+static EbCpuFlags global_tables_cpu_flags;
+
 static ONCE_ROUTINE(init_global_tables) {
+    svt_aom_setup_common_rtcd_internal(global_tables_cpu_flags);
+    svt_aom_setup_rtcd_internal(global_tables_cpu_flags);
     svt_aom_asm_set_convolve_asm_table();
     svt_aom_init_intra_dc_predictors_c_internal();
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -1399,8 +1404,7 @@ EB_API EbErrorType svt_av1_enc_init(EbComponentType* svt_enc_component) {
     EbColorFormat       color_format   = scs->static_config.encoder_color_format;
     const bool          single_thread  = (scs->lp == 1);
 
-    svt_aom_setup_common_rtcd_internal(scs->static_config.use_cpu_flags);
-    svt_aom_setup_rtcd_internal(scs->static_config.use_cpu_flags);
+    global_tables_cpu_flags = scs->static_config.use_cpu_flags;
     svt_run_once(&global_tables_once, init_global_tables);
 
     // Per-instance block geometry table allocation
