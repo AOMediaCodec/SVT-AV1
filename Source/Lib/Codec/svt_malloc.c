@@ -196,7 +196,7 @@ static ONCE_ROUTINE(create_malloc_mutex) {
 DEFINE_ONCE(g_malloc_once);
 
 static EbHandle get_malloc_mutex() {
-    svt_run_once(&g_malloc_once, create_malloc_mutex);
+    svt_run_once(&g_malloc_once, create_malloc_mutex, NULL);
     return g_malloc_mutex;
 }
 

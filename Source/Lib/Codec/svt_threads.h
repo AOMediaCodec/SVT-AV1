@@ -144,12 +144,13 @@ typedef PINIT_ONCE_FN OnceFn;
 #else
 typedef pthread_once_t OnceType;
 #define ONCE_INIT PTHREAD_ONCE_INIT
-#define ONCE_ROUTINE(name) void name(void)
+#define ONCE_ROUTINE(name) void name(void* Parameter)
 #define ONCE_ROUTINE_EPILOG \
     do {                    \
+        UNUSED(Parameter);  \
         return;             \
     } while (0)
-typedef void (*OnceFn)(void);
+typedef void (*OnceFn)(void* Parameter);
 #endif
 #define DEFINE_ONCE(once_control) static OnceType once_control = ONCE_INIT
 
@@ -171,9 +172,11 @@ typedef void (*OnceFn)(void);
     }                                           \
     DEFINE_ONCE(mutex_name##_once)
 
-#define RUN_ONCE_MUTEX(mutex_name) svt_run_once(&mutex_name##_once, init_##mutex_name)
+#define RUN_ONCE_MUTEX(mutex_name) svt_run_once(&mutex_name##_once, init_##mutex_name, NULL)
 
-void svt_run_once(OnceType* once_control, OnceFn init_routine);
+// Runs init_routine exactly once per once_control. arg reaches the routine as Parameter only on the
+// call that runs it; ONCE_ROUTINE routines may themselves call svt_run_once().
+void svt_run_once(OnceType* once_control, OnceFn init_routine, void* arg);
 
 #ifdef __cplusplus
 }
