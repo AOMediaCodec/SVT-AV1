@@ -310,6 +310,79 @@ TEST(EncApiTest, DISABLED_repeat_normal_setup) {
  * fix for non-square small images.
  */
 
+// Auto super-res codes a frame with super-res and then without it. With resize
+// also on, the second pass must not look up references by the first pass's
+// super-res denominator.
+TEST(SuperresAutoTest, EncodesWithFixedResize) {
+    constexpr uint32_t width = 352, height = 288;
+    constexpr int frames = 6;
+    std::vector<uint8_t> luma(width * height);
+    std::vector<uint8_t> chroma(width * height / 4, 128);
+
+    for (const uint8_t resize_denom : {12, 16}) {
+        SCOPED_TRACE(testing::Message() << "resize_denom " << +resize_denom);
+        svt_av1_test::SvtAv1Context ctxt{};
+        ASSERT_EQ(EB_ErrorNone,
+                  svt_av1_enc_init_handle(&ctxt.enc_handle, &ctxt.enc_params));
+        ctxt.enc_params.source_width = width;
+        ctxt.enc_params.source_height = height;
+        ctxt.enc_params.encoder_bit_depth = 8;
+        ctxt.enc_params.encoder_color_format = EB_YUV420;
+        ctxt.enc_params.enc_mode = 8;
+        ctxt.enc_params.qp = 50;
+        ctxt.enc_params.pred_structure = RANDOM_ACCESS;
+        ctxt.enc_params.superres_mode = SUPERRES_AUTO;
+        ctxt.enc_params.resize_mode = RESIZE_FIXED;
+        ctxt.enc_params.resize_denom = resize_denom;
+        ctxt.enc_params.resize_kf_denom = resize_denom;
+        ASSERT_EQ(EB_ErrorNone,
+                  svt_av1_enc_set_parameter(ctxt.enc_handle, &ctxt.enc_params));
+        ASSERT_EQ(EB_ErrorNone, svt_av1_enc_init(ctxt.enc_handle));
+
+        uint32_t noise = 1;
+        for (int f = 0; f < frames; ++f) {
+            for (size_t i = 0; i < luma.size(); ++i) {
+                noise = noise * 1103515245u + 12345u;
+                luma[i] = (uint8_t)(i * 7 + f * 13 + (noise >> 16) % 40);
+            }
+            EbSvtIOFormat pic{};
+            pic.luma = luma.data();
+            pic.cb = chroma.data();
+            pic.cr = chroma.data();
+            pic.y_stride = width;
+            pic.cb_stride = width / 2;
+            pic.cr_stride = width / 2;
+            EbBufferHeaderType in{};
+            in.size = sizeof(in);
+            in.p_buffer = reinterpret_cast<uint8_t *>(&pic);
+            in.n_filled_len = (uint32_t)(luma.size() + 2 * chroma.size());
+            in.pts = f;
+            in.pic_type = EB_AV1_INVALID_PICTURE;
+            ASSERT_EQ(EB_ErrorNone,
+                      svt_av1_enc_send_picture(ctxt.enc_handle, &in));
+        }
+        EbBufferHeaderType eos{};
+        eos.size = sizeof(eos);
+        eos.flags = EB_BUFFERFLAG_EOS;
+        ASSERT_EQ(EB_ErrorNone,
+                  svt_av1_enc_send_picture(ctxt.enc_handle, &eos));
+
+        int packets = 0;
+        bool got_eos = false;
+        while (!got_eos) {
+            EbBufferHeaderType *out = nullptr;
+            ASSERT_EQ(EB_ErrorNone,
+                      svt_av1_enc_get_packet(ctxt.enc_handle, &out, 1));
+            got_eos = (out->flags & EB_BUFFERFLAG_EOS) != 0;
+            packets += out->n_filled_len > 0;
+            svt_av1_enc_release_out_buffer(&out);
+        }
+        EXPECT_EQ(frames, packets);
+        ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit(ctxt.enc_handle));
+        ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit_handle(ctxt.enc_handle));
+    }
+}
+
 struct SmallResParam {
     uint32_t width;
     uint32_t height;
