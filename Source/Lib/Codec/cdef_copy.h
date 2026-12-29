@@ -106,22 +106,22 @@ static inline void svt_aom_fill_rect(uint16_t* dst, int dstride, int v, int h, u
 
 static inline void svt_cdef_fill_search_borders(uint16_t* in, int width, int height, int top, int left, int bottom,
                                                 int right) {
-    const int right_pad  = CDEF_HBORDER + ALIGN_POWER_OF_TWO(width, 3) - width;
-    const int bottom_pad = CDEF_VBORDER + ALIGN_POWER_OF_TWO(height, 3) - height;
-    const int full_width = CDEF_HBORDER + width + right_pad;
-    uint16_t* row        = in - CDEF_HBORDER;
+    const int right_pad  = CDEF_HALO + ALIGN_POWER_OF_TWO(width, 3) - width;
+    const int bottom_pad = CDEF_HALO + ALIGN_POWER_OF_TWO(height, 3) - height;
+    const int full_width = CDEF_HALO + width + right_pad;
+    uint16_t* row        = in - CDEF_HALO;
     if (!top) {
-        svt_aom_fill_rect(row - CDEF_VBORDER * CDEF_BSTRIDE, CDEF_BSTRIDE, CDEF_VBORDER, full_width, CDEF_VERY_LARGE);
+        svt_aom_fill_rect(row - CDEF_HALO * CDEF_BSTRIDE, CDEF_BSTRIDE, CDEF_HALO, full_width, CDEF_VERY_LARGE);
     }
     if (!bottom) {
         svt_aom_fill_rect(row + height * CDEF_BSTRIDE, CDEF_BSTRIDE, bottom_pad, full_width, CDEF_VERY_LARGE);
     }
     row -= top * CDEF_BSTRIDE;
     if (!left) {
-        svt_aom_fill_rect(row, CDEF_BSTRIDE, top + height + bottom, CDEF_HBORDER, CDEF_VERY_LARGE);
+        svt_aom_fill_rect(row, CDEF_BSTRIDE, top + height + bottom, CDEF_HALO, CDEF_VERY_LARGE);
     }
     if (!right) {
-        svt_aom_fill_rect(row + CDEF_HBORDER + width, CDEF_BSTRIDE, top + height + bottom, right_pad, CDEF_VERY_LARGE);
+        svt_aom_fill_rect(row + CDEF_HALO + width, CDEF_BSTRIDE, top + height + bottom, right_pad, CDEF_VERY_LARGE);
     }
 }
 
