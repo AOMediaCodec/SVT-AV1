@@ -35,8 +35,6 @@ extern "C" {
 // svt_av1_cdef_frame only need a 2-px halo; the buffer stays HBORDER/VBORDER-padded for aligned loads.
 #define CDEF_HALO 2
 #define CDEF_BSTRIDE ALIGN_POWER_OF_TWO((1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_HBORDER, 3)
-// Value is chosen so that memset can be used in cdef_seg_search().  Must be a large
-// int16_t value.
 #define CDEF_VERY_LARGE ((uint8_t)~0 >> 1 | ((uint8_t)~0 >> 1) << 8)
 #define CDEF_INBUF_SIZE (CDEF_BSTRIDE * ((1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_VBORDER))
 

@@ -334,12 +334,7 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
 #endif
 
 #if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
-    int32_t   toff_prev  = CDEF_VBORDER;
-    int32_t   loff_prev  = CDEF_HBORDER;
-    int32_t   ysize_prev = (1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_VBORDER;
-    int32_t   xsize_prev = (1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_HBORDER;
-    uint16_t* inbuf      = ctx->inbuf; // 16-bit sentinel buffer (HBD / non-8bit path only)
-    uint16_t* in         = inbuf + CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER;
+    uint16_t* in = ctx->inbuf + CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER;
 #endif
 #if CDEF_8BITS_PATH
     // 8-bit padded buffer for the native interior path (replaces the 8->16 widen
@@ -420,13 +415,9 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
             int32_t boff = CDEF_VBORDER * ((int32_t)fbr + vb_step < nvfb);
             int32_t roff = CDEF_HBORDER * ((int32_t)fbc + hb_step < nhfb);
 
-            uint8_t (*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].dir;
-            int32_t (*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].var;
+            uint8_t(*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].dir;
+            int32_t(*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].var;
             for (int pli = 0; pli < num_planes; pli++) {
-#if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
-                int32_t ysize = (nvb << mi_high_l2[pli]) + boff + toff;
-                int32_t xsize = (nhb << mi_wide_l2[pli]) + roff + loff;
-#endif
 #if CDEF_8BITS_PATH
                 // 8-bit content (RTC): filter via the boundary-aware hybrid. Build the 8-bit in8
                 // buffer DIRECTLY from recon (interior AND frame-edge fbs); off-frame halo is left
@@ -437,33 +428,17 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
 #endif
 #if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
                 if (!native_8bit) {
-                    /* We avoid filtering the pixels for which some of the pixels to
-                   average are outside the frame. We could change the filter instead,
-                   but it would add special cases for any future vectorization.
-                   Avoid memset'ting when dirty rect is inside the new one.
-                   TODO: this could be further optimized - fill out only borders, separate buffers for Y & UV */
-                    bool need_to_reset = toff_prev > toff || loff_prev > loff ||
-                        ysize - toff < ysize_prev - toff_prev || xsize - loff < xsize_prev - loff_prev;
-                    if (need_to_reset) {
-                        uint16_t* p = &in[(-toff_prev * CDEF_BSTRIDE - loff_prev)];
-                        for (int r = 0; r < ysize_prev; r++) {
-                            svt_memset(p, (uint8_t)CDEF_VERY_LARGE, sizeof(p[0]) * xsize_prev);
-                            p += CDEF_BSTRIDE;
-                        }
-                    }
-                    toff_prev  = toff;
-                    loff_prev  = loff;
-                    ysize_prev = ysize;
-                    xsize_prev = xsize;
-
+                    const int width  = nhb << mi_wide_l2[pli];
+                    const int height = nvb << mi_high_l2[pli];
+                    svt_cdef_fill_search_borders(in, width, height, toff, loff, boff, roff);
                     svt_aom_copy_sb8_16(&in[(-toff * CDEF_BSTRIDE - loff)],
                                         CDEF_BSTRIDE,
                                         src[pli],
                                         (lr << mi_high_l2[pli]) - toff,
                                         (lc << mi_wide_l2[pli]) - loff,
                                         stride_src[pli],
-                                        ysize,
-                                        xsize,
+                                        height + toff + boff,
+                                        width + loff + roff,
                                         is_16bit);
                 }
 #endif
