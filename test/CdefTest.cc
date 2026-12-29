@@ -31,6 +31,7 @@
 #include "definitions.h"
 #include "aom_dsp_rtcd.h"
 #include "enc_cdef.h"
+#include "cdef_copy.h"
 #include "util.h"
 #include "random.h"
 #include "unit_test_utility.h"
@@ -39,6 +40,49 @@
 using svt_av1_test_tool::SVTRandom;
 using ::testing::make_tuple;
 namespace {
+TEST(CDEFSearchBorders, FillOnlyMissingSides) {
+    uint16_t buf[CDEF_INBUF_SIZE];
+    uint16_t *in = buf + CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER;
+    const int sizes[][2] = {{128, 128},
+                            {64, 64},
+                            {64, 32},
+                            {32, 32},
+                            {60, 64},
+                            {32, 22},
+                            {60, 44},
+                            {30, 22},
+                            {4, 4},
+                            {2, 2}};
+    for (const auto &size : sizes) {
+        const int w = size[0];
+        const int h = size[1];
+        const int x_end = ALIGN_POWER_OF_TWO(w, 3) + CDEF_HALO;
+        const int y_end = ALIGN_POWER_OF_TWO(h, 3) + CDEF_HALO;
+        for (int edges = 0; edges < 16; ++edges) {
+            const int left = edges & 1 ? 0 : CDEF_HALO;
+            const int right = edges & 2 ? 0 : CDEF_HALO;
+            const int top = edges & 4 ? 0 : CDEF_HALO;
+            const int bottom = edges & 8 ? 0 : CDEF_HALO;
+            if ((right && w % 8) || (bottom && h % 8)) {
+                continue;
+            }
+            memset(buf, 0, sizeof(buf));
+            svt_cdef_fill_search_borders(in, w, h, top, left, bottom, right);
+
+            for (int y = -CDEF_HALO; y < y_end; ++y) {
+                for (int x = -CDEF_HALO; x < x_end; ++x) {
+                    const bool copied = x >= -left && x < w + right &&
+                                        y >= -top && y < h + bottom;
+                    ASSERT_EQ(copied ? 0 : CDEF_VERY_LARGE,
+                              in[y * CDEF_BSTRIDE + x])
+                        << w << "x" << h << " edges=" << edges << " x=" << x
+                        << " y=" << y;
+                }
+            }
+        }
+    }
+}
+
 // The last argument for cdef_dir_param_t refers to the simd level to set
 // svt_cdef_filter_block_8xn_16 to. The function is used for AVX2 and AVX512
 // only, but should point to different functions for each. 0: AVX2/AVX512 not
