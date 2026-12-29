@@ -1277,6 +1277,20 @@ void svt_aom_bitstream_reset(Bitstream* bitstream_ptr) {
     svt_aom_output_bitstream_reset(bitstream_ptr->output_bitstream_ptr);
 }
 
+EbErrorType svt_aom_bitstream_reserve(Bitstream* bitstream_ptr, uint32_t min_free) {
+    OutputBitstreamUnit* unit   = bitstream_ptr->output_bitstream_ptr;
+    const uint32_t       needed = (uint32_t)svt_aom_bitstream_get_bytes_count(bitstream_ptr) + min_free;
+    if (unit->size < needed) {
+        svt_realloc_output_bitstream_unit(unit, needed);
+        if (!unit->buffer_begin_av1) {
+            unit->size = 0;
+            SVT_ERROR("failed to allocate more memory for the output bitstream\n");
+            return EB_ErrorInsufficientResources;
+        }
+    }
+    return EB_ErrorNone;
+}
+
 int svt_aom_bitstream_get_bytes_count(const Bitstream* bitstream_ptr) {
     const OutputBitstreamUnit* unit = bitstream_ptr->output_bitstream_ptr;
     return (int)(unit->buffer_av1 - unit->buffer_begin_av1);
@@ -3885,7 +3899,13 @@ EbErrorType svt_aom_write_frame_header_av1(Bitstream* bitstream_ptr, SequenceCon
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     Av1Common* const         cm                   = ppcs->av1_cm;
     uint16_t                 tile_cnt             = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
-    uint8_t*                 data                 = output_bitstream_ptr->buffer_av1;
+
+    // The headers are written before their size is known, so make room for them up front.
+    return_error = svt_aom_bitstream_reserve(bitstream_ptr, MAX_HEADER_OBU_SIZE);
+    if (return_error != EB_ErrorNone) {
+        return return_error;
+    }
+    uint8_t* data = output_bitstream_ptr->buffer_av1;
 
     ObuType obu_type                        = show_existing ? OBU_FRAME_HEADER : OBU_FRAME;
     int     n_log2_tiles                    = ppcs->av1_cm->log2_tile_rows + ppcs->av1_cm->log2_tile_cols;

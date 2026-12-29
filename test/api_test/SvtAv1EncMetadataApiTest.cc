@@ -27,7 +27,9 @@
  * coded; their metadata must neither leak into a later overlay nor pile up.
  ******************************************************************************/
 
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -190,5 +192,70 @@ INSTANTIATE_TEST_SUITE_P(Metadata, SvtAv1MetadataApiTest,
                                            MetadataParam{120, 10, 4, true, 0},
                                            MetadataParam{
                                                120, 8, 5, true, 300}));
+
+// The sequence header, metadata and frame header are written to a buffer sized
+// from the frame area, so a payload larger than that estimate must grow it.
+TEST(SvtAv1MetadataSmallFrameTest, PayloadLargerThanFrameBuffer) {
+    constexpr uint32_t kDim = 64;
+    constexpr size_t kPayload = 4000;
+
+    EbComponentType* enc = nullptr;
+    EbSvtAv1EncConfiguration cfg{};
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_init_handle(&enc, &cfg));
+    cfg.encoder_bit_depth = 8;
+    cfg.source_width = kDim;
+    cfg.source_height = kDim;
+    cfg.enc_mode = 8;
+    cfg.pred_structure = ALL_INTRA;
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_set_parameter(enc, &cfg));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_init(enc));
+
+    svt_av1_video_source::DummyVideoSource src(IMG_FMT_420, kDim, kDim, 8);
+    ASSERT_EQ(EB_ErrorNone, src.open_source(0, 1));
+    EbSvtIOFormat* frame = src.get_next_frame();
+    ASSERT_NE(nullptr, frame);
+
+    std::vector<uint8_t> t35(kPayload);
+    memcpy(t35.data(), kT35Prefix, sizeof(kT35Prefix));
+    for (size_t i = 8; i < t35.size(); ++i) {
+        t35[i] = (uint8_t)(i * 7);
+    }
+    EbBufferHeaderType in{};
+    in.size = sizeof(in);
+    in.p_buffer = reinterpret_cast<uint8_t*>(frame);
+    in.n_filled_len = src.get_frame_size();
+    in.pic_type = EB_AV1_INVALID_PICTURE;
+    ASSERT_EQ(0,
+              svt_add_metadata(
+                  &in, EB_AV1_METADATA_TYPE_ITUT_T35, t35.data(), t35.size()));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(enc, &in));
+    svt_metadata_array_free(&in.metadata);
+    EbBufferHeaderType eos_hdr{};
+    eos_hdr.size = sizeof(eos_hdr);
+    eos_hdr.flags = EB_BUFFERFLAG_EOS;
+    eos_hdr.pic_type = EB_AV1_INVALID_PICTURE;
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(enc, &eos_hdr));
+
+    std::vector<uint8_t> stream;
+    bool eos = false;
+    EbBufferHeaderType* pkt = nullptr;
+    while (!eos && svt_av1_enc_get_packet(enc, &pkt, 1) == EB_ErrorNone) {
+        eos = (pkt->flags & EB_BUFFERFLAG_EOS) != 0;
+        if (pkt->n_filled_len) {
+            EXPECT_EQ(std::vector<int64_t>{0}, tagged_t35_in_packet(pkt));
+            stream.insert(
+                stream.end(), pkt->p_buffer, pkt->p_buffer + pkt->n_filled_len);
+        }
+        svt_av1_enc_release_out_buffer(&pkt);
+    }
+    EXPECT_TRUE(eos);
+    // the payload must come through intact
+    EXPECT_NE(
+        stream.end(),
+        std::search(stream.begin(), stream.end(), t35.begin(), t35.end()));
+    src.close_source();
+    EXPECT_EQ(EB_ErrorNone, svt_av1_enc_deinit(enc));
+    EXPECT_EQ(EB_ErrorNone, svt_av1_enc_deinit_handle(enc));
+}
 
 }  // namespace
