@@ -117,6 +117,8 @@ void svt_sad_loop_kernel_anyxh_sse4_1(uint8_t*  src, // input parameter, source 
     int16_t   y_search_index;
     const int skip_line_value = (block_width == 16 && block_height <= 16 && skip_search_line) ? 0 : -1;
 
+    *best_sad = 0xffffff;
+
     for (y_search_index = 0; y_search_index < search_area_height; y_search_index++) {
         if ((y_search_index & 1) == skip_line_value) {
             ref += src_stride_raw;

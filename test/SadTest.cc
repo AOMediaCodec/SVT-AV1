@@ -499,7 +499,8 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
 
         Ebsad_LoopKernelNxMType func_c_ = svt_sad_loop_kernel_c;
 
-        uint64_t best_sad0 = UINT64_MAX;
+        // Start from 0 to check that the functions reset it.
+        uint64_t best_sad0 = 0;
         int16_t x_search_center0 = 0;
         int16_t y_search_center0 = 0;
         func_c_(src_aligned_,
@@ -516,7 +517,7 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
                 search_area_width_,
                 search_area_height_);
 
-        uint64_t best_sad1 = UINT64_MAX;
+        uint64_t best_sad1 = 0;
         int16_t x_search_center1 = 0;
         int16_t y_search_center1 = 0;
         test_func_(src_aligned_,
