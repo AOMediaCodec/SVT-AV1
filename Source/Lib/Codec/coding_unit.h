@@ -135,10 +135,6 @@ typedef struct IntraBcContext {
     MacroBlockD* xd;
     int*         nmv_vec_cost;
     const int**  mv_cost_stack;
-    // buffer for hash value calculation of a block
-    // used only in svt_av1_get_block_hash_value()
-    // [two buffers used ping-pong]
-    uint32_t* hash_value_buffer[2];
     // use approximate rate for inter cost (set at pic-level b/c some pic-level initializations will
     // be removed)
     uint8_t approx_inter_rate;

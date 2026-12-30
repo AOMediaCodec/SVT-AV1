@@ -311,14 +311,23 @@ bool svt_aom_rtime_alloc_svt_av1_add_to_hash_map_by_row_with_precal_data(HashTab
     return true;
 }
 
-void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
-                                  uint32_t* hash_value2, int use_highbitdepth, IntraBcContext* x) {
+bool svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
+                                  uint32_t* hash_value2, int use_highbitdepth) {
     const int add_value = hash_block_size_to_index(block_size) << crc_bits;
     assert(add_value >= 0);
     const int crc_mask = (1 << crc_bits) - 1;
 
     // 2x2 subblock hash values in current CU
-    int sub_block_in_width = (block_size >> 1);
+    int       sub_block_in_width = block_size >> 1;
+    const int num_2x2            = sub_block_in_width * sub_block_in_width;
+    const int num_4x4            = num_2x2 / 4;
+    assert(num_2x2 <= AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+    uint32_t* scratch;
+    EB_MALLOC_ARRAY_NO_CHECK(scratch, num_2x2 + num_4x4);
+    if (!scratch) {
+        return false;
+    }
+    uint32_t* const hash_value_buffer[2] = {scratch, scratch + num_2x2};
     if (use_highbitdepth) {
         uint16_t  pixel_to_hash[4];
         uint16_t* y16_src = CONVERT_TO_SHORTPTR(y_src);
@@ -326,11 +335,11 @@ void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, ui
             for (int x_pos = 0; x_pos < block_size; x_pos += 2) {
                 int pos = (y_pos >> 1) * sub_block_in_width + (x_pos >> 1);
                 get_pixels_in_1d_short_array_by_block_2x2(y16_src + y_pos * stride + x_pos, stride, pixel_to_hash);
-                assert(pos < AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                assert(pos < num_2x2);
                 // For HBD, we either have 40 or 48 bits of input data that the xor hash
                 // reduce to 32 bits. We intentionally don't want to "discard" bits to
                 // avoid any kind of biasing.
-                x->hash_value_buffer[0][pos] = get_xor_hash_value_hbd(
+                hash_value_buffer[0][pos] = get_xor_hash_value_hbd(
                     pixel_to_hash[0], pixel_to_hash[1], pixel_to_hash[2], pixel_to_hash[3]);
             }
         }
@@ -340,12 +349,12 @@ void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, ui
             for (int x_pos = 0; x_pos < block_size; x_pos += 2) {
                 int pos = (y_pos >> 1) * sub_block_in_width + (x_pos >> 1);
                 get_pixels_in_1d_char_array_by_block_2x2(y_src + y_pos * stride + x_pos, stride, pixel_to_hash);
-                assert(pos < AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                assert(pos < num_2x2);
                 // This 2x2 hash isn't used directly as a "key" for the hash table, so
                 // we can afford to just copy the 4 8-bit pixel values as a single
                 // 32-bit value directly. (i.e. there are no concerns of a lack of
                 // uniform distribution)
-                x->hash_value_buffer[0][pos] = get_identity_hash_value(
+                hash_value_buffer[0][pos] = get_identity_hash_value(
                     pixel_to_hash[0], pixel_to_hash[1], pixel_to_hash[2], pixel_to_hash[3]);
             }
         }
@@ -367,16 +376,15 @@ void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, ui
             for (int x_pos = 0; x_pos < sub_block_in_width; x_pos++) {
                 int src_pos = (y_pos << 1) * src_sub_block_in_width + (x_pos << 1);
 
-                assert(src_pos + 1 < AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
-                assert(src_pos + src_sub_block_in_width + 1 < AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
-                assert(dst_pos < AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+                assert(src_pos + src_sub_block_in_width + 1 < (src_idx ? num_4x4 : num_2x2));
+                assert(dst_pos < num_4x4);
 
-                to_hash[0] = x->hash_value_buffer[src_idx][src_pos];
-                to_hash[1] = x->hash_value_buffer[src_idx][src_pos + 1];
-                to_hash[2] = x->hash_value_buffer[src_idx][src_pos + src_sub_block_in_width];
-                to_hash[3] = x->hash_value_buffer[src_idx][src_pos + src_sub_block_in_width + 1];
+                to_hash[0] = hash_value_buffer[src_idx][src_pos];
+                to_hash[1] = hash_value_buffer[src_idx][src_pos + 1];
+                to_hash[2] = hash_value_buffer[src_idx][src_pos + src_sub_block_in_width];
+                to_hash[3] = hash_value_buffer[src_idx][src_pos + src_sub_block_in_width + 1];
 
-                x->hash_value_buffer[dst_idx][dst_pos] = svt_av1_get_crc32c_value((uint8_t*)to_hash, sizeof(to_hash));
+                hash_value_buffer[dst_idx][dst_pos] = svt_av1_get_crc32c_value((uint8_t*)to_hash, sizeof(to_hash));
                 dst_pos++;
             }
         }
@@ -385,6 +393,8 @@ void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, ui
         sub_block_in_width >>= 1;
     }
 
-    *hash_value1 = (x->hash_value_buffer[dst_idx][0] & crc_mask) + add_value;
-    *hash_value2 = x->hash_value_buffer[dst_idx][0];
+    *hash_value1 = (hash_value_buffer[dst_idx][0] & crc_mask) + add_value;
+    *hash_value2 = hash_value_buffer[dst_idx][0];
+    EB_FREE_ARRAY(scratch);
+    return true;
 }
