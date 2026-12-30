@@ -14,6 +14,7 @@
 
 #include "definitions.h"
 #include "coding_unit.h"
+#include "hash_motion.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -66,6 +67,12 @@ typedef struct aom_variance_vtable {
 
 } AomVarianceFnPtr;
 
+typedef struct IntraBcHashMatches {
+    const BlockHash* candidates;
+    int              count;
+    uint32_t         hash_value2;
+} IntraBcHashMatches;
+
 extern AomVarianceFnPtr svt_aom_mefn_ptr[BLOCK_SIZES_ALL];
 
 void av1_init_dsmotion_compensation(SearchSiteConfig* cfg, int stride);
@@ -77,8 +84,8 @@ int  svt_aom_mv_err_cost(const Mv mv, const Mv ref, const int* mvjcost, const in
 int  svt_aom_mv_err_cost_light(const Mv mv, const Mv ref);
 int  svt_av1_get_mvpred_var(const IntraBcContext* x, const Mv best_mv, const Mv center_mv, const AomVarianceFnPtr* vfp,
                             int use_mvcost);
-void svt_av1_intrabc_hash_search(struct PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos,
-                                 int y_pos, const Mv ref_mv, int intra, const AomVarianceFnPtr* fn_ptr,
+void svt_av1_intrabc_hash_search(const IntraBcHashMatches* matches, const IntraBcContext* x, BlockSize bsize, int x_pos,
+                                 int y_pos, const Mv ref_mv, int mib_size_log2, const AomVarianceFnPtr* fn_ptr,
                                  int* best_hash_cost, Mv* best_hash_mv);
 int  svt_av1_intrabc_pred_first(IntraBcContext* x, BlockSize bsize, const Mv* mvp_full, uint16_t pred_exit_th,
                                 Mv* best_pred_mv);
