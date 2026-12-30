@@ -56,8 +56,8 @@ bool svt_aom_rtime_alloc_svt_av1_add_to_hash_map_by_row_with_precal_data(HashTab
 
 // check whether the block starts from (x_start, y_start) with the size of
 // BlockSize x BlockSize has the same color in all columns
-void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
-                                  uint32_t* hash_value2, int use_highbitdepth, struct IntraBcContext /*MACROBLOCK*/* x);
+bool svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
+                                  uint32_t* hash_value2, int use_highbitdepth);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -27,7 +27,6 @@
 #include "motion_estimation.h"
 
 #include "av1me.h"
-#include "hash.h"
 #include "enc_inter_prediction.h"
 #include "rd_cost.h"
 #include "aom_dsp_rtcd.h"
@@ -3006,10 +3005,11 @@ static void assert_release(int statement) {
     }
 }
 
-static IntraBcHashMatches intrabc_hash_lookup(const HashTable* table, IntraBcContext* x, int width) {
-    const Buf2D* src = &x->plane[0].src;
-    uint32_t     hash_value1, hash_value2;
-    svt_av1_get_block_hash_value(src->buf, src->stride, width, &hash_value1, &hash_value2, 0, x);
+static IntraBcHashMatches intrabc_hash_lookup(const HashTable* table, const Buf2D* src, int width) {
+    uint32_t hash_value1, hash_value2;
+    if (!svt_av1_get_block_hash_value(src->buf, src->stride, width, &hash_value1, &hash_value2, 0)) {
+        return (IntraBcHashMatches){0};
+    }
     const int count = svt_av1_hash_table_count(table, hash_value1);
     if (count <= 1) {
         return (IntraBcHashMatches){0};
@@ -3056,10 +3056,6 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     x->sadperbit16 = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
     x->errorperbit = full_lambda >> RD_EPB_SHIFT;
     x->errorperbit += (x->errorperbit == 0);
-    //temp buffer for hash me
-    for (int i = 0; i < 2; i++) {
-        EB_MALLOC_ARRAY_NO_CHECK(x->hash_value_buffer[i], AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
-    }
 
     Mv nearestmv, nearmv;
     svt_av1_find_best_ref_mvs_from_stack(ctx->ref_mv_stack /*mbmi_ext*/, xd, ref_frame, &nearestmv, &nearmv);
@@ -3162,7 +3158,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         Mv  best_hash_mv   = {{0, 0}};
 
         if (needs_hash) {
-            matches    = intrabc_hash_lookup(&pcs->hash_table, x, w);
+            matches    = intrabc_hash_lookup(&pcs->hash_table, &x->plane[0].src, w);
             needs_hash = false;
         }
         if (matches.count) {
@@ -3245,10 +3241,6 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
 
         x->mv_limits = tmp_mv_limits;
-    }
-
-    for (int i = 0; i < 2; i++) {
-        EB_FREE_ARRAY(x->hash_value_buffer[i]);
     }
 }
 
