@@ -3089,6 +3089,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     // setup src for DV search same as ref
     x->plane[0].src = x->xdplane[0].pre[0];
 
+    IntraBcHashMatches matches    = {0};
+    bool               needs_hash = w == h && w <= pcs->ppcs->intrabc_ctrls.max_block_size_hash;
+
     enum IntrabcMotionDirection max_dir = pcs->ppcs->intrabc_ctrls.search_dir ? IBC_MOTION_LEFT : IBC_MOTION_DIRECTIONS;
 
     for (enum IntrabcMotionDirection dir = IBC_MOTION_ABOVE; dir < max_dir; ++dir) {
@@ -3158,20 +3161,21 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         int best_hash_cost = INT_MAX;
         Mv  best_hash_mv   = {{0, 0}};
 
-        if (w == h && w <= pcs->ppcs->intrabc_ctrls.max_block_size_hash) {
-            const IntraBcHashMatches matches = intrabc_hash_lookup(&pcs->hash_table, x, w);
-            if (matches.count) {
-                svt_av1_intrabc_hash_search(&matches,
-                                            x,
-                                            bsize,
-                                            mi_col * MI_SIZE,
-                                            mi_row * MI_SIZE,
-                                            dv_ref,
-                                            scs->seq_header.sb_size_log2,
-                                            &svt_aom_mefn_ptr[bsize],
-                                            &best_hash_cost,
-                                            &best_hash_mv);
-            }
+        if (needs_hash) {
+            matches    = intrabc_hash_lookup(&pcs->hash_table, x, w);
+            needs_hash = false;
+        }
+        if (matches.count) {
+            svt_av1_intrabc_hash_search(&matches,
+                                        x,
+                                        bsize,
+                                        mi_col * MI_SIZE,
+                                        mi_row * MI_SIZE,
+                                        dv_ref,
+                                        scs->seq_header.sb_size_log2,
+                                        &svt_aom_mefn_ptr[bsize],
+                                        &best_hash_cost,
+                                        &best_hash_mv);
         }
 
         // Hash produced a candidate
