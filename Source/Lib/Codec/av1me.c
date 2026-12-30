@@ -1155,48 +1155,22 @@ int svt_av1_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
     return besterr;
 }
 #endif
-void svt_av1_intrabc_hash_search(PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos, int y_pos,
-                                 const Mv ref_mv, int intra, const AomVarianceFnPtr* fn_ptr, int* best_hash_cost,
-                                 Mv* best_hash_mv) {
-    const int block_width  = block_size_wide[bsize];
-    const int block_height = block_size_high[bsize];
-
-    if (block_width != block_height || block_width > pcs->ppcs->intrabc_ctrls.max_block_size_hash) {
-        return;
-    }
-
-    uint8_t* src_buf    = x->plane[0].src.buf;
-    int      src_stride = x->plane[0].src.stride;
-
-    uint32_t hash_value1, hash_value2;
-
-    svt_av1_get_block_hash_value(src_buf, src_stride, block_width, &hash_value1, &hash_value2, 0, x);
-
-    HashTable* ref_frame_hash = &pcs->hash_table;
-    int        count          = svt_av1_hash_table_count(ref_frame_hash, hash_value1);
-
-    if (count <= (intra ? 1 : 0)) {
-        return;
-    }
-
-    const BlockHash* cands = svt_av1_hash_get_first(ref_frame_hash, hash_value1);
-
+void svt_av1_intrabc_hash_search(const IntraBcHashMatches* matches, const IntraBcContext* x, BlockSize bsize, int x_pos,
+                                 int y_pos, const Mv ref_mv, int mib_size_log2, const AomVarianceFnPtr* fn_ptr,
+                                 int* best_hash_cost, Mv* best_hash_mv) {
     const int mi_col = x_pos / MI_SIZE;
     const int mi_row = y_pos / MI_SIZE;
 
-    for (int i = 0; i < count; i++) {
-        const BlockHash ref_block_hash = cands[i];
+    for (int i = 0; i < matches->count; i++) {
+        const BlockHash ref_block_hash = matches->candidates[i];
 
-        if (hash_value2 != ref_block_hash.hash_value2) {
+        if (matches->hash_value2 != ref_block_hash.hash_value2) {
             continue;
         }
 
-        if (intra) {
-            Mv dv = {{8 * (ref_block_hash.x - x_pos), 8 * (ref_block_hash.y - y_pos)}};
-
-            if (!svt_aom_is_dv_valid(dv, x->xd, mi_row, mi_col, bsize, pcs->ppcs->scs->seq_header.sb_size_log2)) {
-                continue;
-            }
+        const Mv dv = {{8 * (ref_block_hash.x - x_pos), 8 * (ref_block_hash.y - y_pos)}};
+        if (!svt_aom_is_dv_valid(dv, x->xd, mi_row, mi_col, bsize, mib_size_log2)) {
+            continue;
         }
 
         Mv hash_mv = {{ref_block_hash.x - x_pos, ref_block_hash.y - y_pos}};

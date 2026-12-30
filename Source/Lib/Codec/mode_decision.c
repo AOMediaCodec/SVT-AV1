@@ -3006,6 +3006,17 @@ static void assert_release(int statement) {
     }
 }
 
+static IntraBcHashMatches intrabc_hash_lookup(const HashTable* table, IntraBcContext* x, int width) {
+    const Buf2D* src = &x->plane[0].src;
+    uint32_t     hash_value1, hash_value2;
+    svt_av1_get_block_hash_value(src->buf, src->stride, width, &hash_value1, &hash_value2, 0, x);
+    const int count = svt_av1_hash_table_count(table, hash_value1);
+    if (count <= 1) {
+        return (IntraBcHashMatches){0};
+    }
+    return (IntraBcHashMatches){svt_av1_hash_get_first(table, hash_value1), count, hash_value2};
+}
+
 static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand) {
     IntraBcContext  x_st;
@@ -3144,13 +3155,24 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
 
         // Hash Search
-        const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[bsize];
-
         int best_hash_cost = INT_MAX;
         Mv  best_hash_mv   = {{0, 0}};
 
-        svt_av1_intrabc_hash_search(
-            pcs, x, bsize, mi_col * MI_SIZE, mi_row * MI_SIZE, dv_ref, 1, fn_ptr, &best_hash_cost, &best_hash_mv);
+        if (w == h && w <= pcs->ppcs->intrabc_ctrls.max_block_size_hash) {
+            const IntraBcHashMatches matches = intrabc_hash_lookup(&pcs->hash_table, x, w);
+            if (matches.count) {
+                svt_av1_intrabc_hash_search(&matches,
+                                            x,
+                                            bsize,
+                                            mi_col * MI_SIZE,
+                                            mi_row * MI_SIZE,
+                                            dv_ref,
+                                            scs->seq_header.sb_size_log2,
+                                            &svt_aom_mefn_ptr[bsize],
+                                            &best_hash_cost,
+                                            &best_hash_mv);
+            }
+        }
 
         // Hash produced a candidate
         if (best_hash_cost < INT_MAX) {
