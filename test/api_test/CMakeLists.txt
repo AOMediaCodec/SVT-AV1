@@ -34,6 +34,7 @@ set(all_files
     SvtAv1EncFilmGrainApiTest.cc
     SvtAv1EncParamsTest.cc
     SvtAv1EncReconApiTest.cc
+    SvtAv1EncSuperresApiTest.cc
     params.h
     ${PROJECT_SOURCE_DIR}/test/e2e_test/VideoSource.cc
     )

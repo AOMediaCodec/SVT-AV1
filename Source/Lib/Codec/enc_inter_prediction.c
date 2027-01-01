@@ -53,6 +53,21 @@ EbPictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvRefere
     return pcs->ref_pic_buf[rf];
 }
 
+// Set the scale factors between a reference and the current picture from their coded sizes. A picture at the input
+// resolution includes the padding to a multiple of 8, which is not part of the coded size.
+static void setup_ref_scale_factors(ScaleFactors* sf, const SequenceControlSet* scs, const EbPictureBufferDesc* ref_pic,
+                                    const EbPictureBufferDesc* cur_pic) {
+    const int ref_pad_w = ref_pic->width == scs->max_input_luma_width ? scs->max_input_pad_right : 0;
+    const int ref_pad_h = ref_pic->height == scs->max_input_luma_height ? scs->max_input_pad_bottom : 0;
+    const int cur_pad_w = cur_pic->width == scs->max_input_luma_width ? scs->max_input_pad_right : 0;
+    const int cur_pad_h = cur_pic->height == scs->max_input_luma_height ? scs->max_input_pad_bottom : 0;
+    svt_av1_setup_scale_factors_for_frame(sf,
+                                          ref_pic->width - ref_pad_w,
+                                          ref_pic->height - ref_pad_h,
+                                          cur_pic->width - cur_pad_w,
+                                          cur_pic->height - cur_pad_h);
+}
+
 static INLINE Mv clamp_mv_to_umv_border_sb(const MacroBlockD* xd, Mv src_mv, int32_t bw, int32_t bh, int32_t ss_x,
                                            int32_t ss_y) {
     // If the MV points so far into the UMV border that no visible pixels
@@ -817,8 +832,7 @@ static EbErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* s
     conv_params = get_conv_params_no_round(0, obmc_conv_buf, scs->sb_size, is_compound, bit_depth);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
-        &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
+    setup_ref_scale_factors(&sf, scs, ref_pic_list0, prediction_ptr);
     src_ptr_8b = ref_pic_list0->y_buffer;
     src_ptr_2b = ref_pic_list0->y_buffer_bit_inc;
     dst_ptr    = (uint16_t*)prediction_ptr->y_buffer + dst_origin_x + (dst_origin_y)*prediction_ptr->y_stride;
@@ -879,8 +893,7 @@ static EbErrorType get_single_prediction_for_obmc_chroma_hbd(SequenceControlSet*
     conv_params = get_conv_params_no_round(0, obmc_conv_buf, scs->sb_size >> ss_x, is_compound, bit_depth);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
-        &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
+    setup_ref_scale_factors(&sf, scs, ref_pic_list0, prediction_ptr);
     int pu_origin_y_chroma = ROUND_UV(pu_origin_y) >> ss_y;
     int pu_origin_x_chroma = ROUND_UV(pu_origin_x) >> ss_x;
 
@@ -983,8 +996,7 @@ static EbErrorType get_single_prediction_for_obmc_luma(SequenceControlSet* scs, 
     conv_params = get_conv_params_no_round(0, obmc_conv_buf, scs->sb_size, is_compound, EB_EIGHT_BIT);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
-        &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
+    setup_ref_scale_factors(&sf, scs, ref_pic_list0, prediction_ptr);
     src_ptr = ref_pic_list0->y_buffer;
     dst_ptr = prediction_ptr->y_buffer + ((dst_origin_x + (dst_origin_y)*prediction_ptr->y_stride));
 
@@ -1043,8 +1055,7 @@ static EbErrorType get_single_prediction_for_obmc_chroma(SequenceControlSet* scs
     conv_params = get_conv_params_no_round(0, obmc_conv_buf, scs->sb_size >> ss_x, is_compound, EB_EIGHT_BIT);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
-        &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
+    setup_ref_scale_factors(&sf, scs, ref_pic_list0, prediction_ptr);
     int pu_origin_y_chroma = ROUND_UV(pu_origin_y) >> ss_y;
     int pu_origin_x_chroma = ROUND_UV(pu_origin_x) >> ss_x;
 
@@ -3220,11 +3231,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
             if (!pcs->ppcs->is_not_scaled) {
                 // Neighbouring luma blocks can share a reference. Set up each used reference only once.
                 if (!scale_factors_valid[ref_frame]) {
-                    svt_av1_setup_scale_factors_for_frame(&scale_factors[ref_frame],
-                                                          ref_pic->width,
-                                                          ref_pic->height,
-                                                          pcs->ppcs->enhanced_pic->width,
-                                                          pcs->ppcs->enhanced_pic->height);
+                    setup_ref_scale_factors(&scale_factors[ref_frame], pcs->scs, ref_pic, pcs->ppcs->enhanced_pic);
                     scale_factors_valid[ref_frame] = true;
                 }
                 sf = &scale_factors[ref_frame];
@@ -3359,20 +3366,12 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
 
     ScaleFactors ref0_scale_factors;
     if (pcs != NULL && !pcs->ppcs->is_not_scaled && ref_pic_0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
-                                              ref_pic_0->width,
-                                              ref_pic_0->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref0_scale_factors, pcs->scs, ref_pic_0, pcs->ppcs->enhanced_pic);
     }
 
     ScaleFactors ref1_scale_factors;
     if (pcs != NULL && !pcs->ppcs->is_not_scaled && ref_pic_1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
-                                              ref_pic_1->width,
-                                              ref_pic_1->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref1_scale_factors, pcs->scs, ref_pic_1, pcs->ppcs->enhanced_pic);
     }
 
     // Get compound info; computed once at beginning as the data is the same for luma/chroma
@@ -3855,20 +3854,12 @@ EbErrorType svt_aom_inter_pu_prediction_av1_pd0(uint8_t hbd_md, ModeDecisionCont
     SequenceControlSet*  scs                = pcs->scs;
     ScaleFactors         ref0_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
-                                              ref_pic_list0->width,
-                                              ref_pic_list0->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref0_scale_factors, pcs->scs, ref_pic_list0, pcs->ppcs->enhanced_pic);
     }
 
     ScaleFactors ref1_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
-                                              ref_pic_list1->width,
-                                              ref_pic_list1->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref1_scale_factors, pcs->scs, ref_pic_list1, pcs->ppcs->enhanced_pic);
     }
 
     av1_inter_prediction_pd0(scs,
@@ -3901,20 +3892,12 @@ EbErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, ModeDecisi
     SequenceControlSet* scs                = pcs->scs;
     ScaleFactors        ref0_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
-                                              ref_pic_list0->width,
-                                              ref_pic_list0->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref0_scale_factors, pcs->scs, ref_pic_list0, pcs->ppcs->enhanced_pic);
     }
 
     ScaleFactors ref1_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
-                                              ref_pic_list1->width,
-                                              ref_pic_list1->height,
-                                              pcs->ppcs->enhanced_pic->width,
-                                              pcs->ppcs->enhanced_pic->height);
+        setup_ref_scale_factors(&ref1_scale_factors, pcs->scs, ref_pic_list1, pcs->ppcs->enhanced_pic);
     }
 
     av1_inter_prediction_light_pd1(scs,

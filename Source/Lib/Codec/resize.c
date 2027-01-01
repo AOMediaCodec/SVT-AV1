@@ -1456,13 +1456,17 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
 
     UNUSED(source_width);
     UNUSED(source_height);
+    // The input is padded to a multiple of 8, but the coded frame size excludes the padding. A resized frame has no
+    // padding, and the super-res encoding width already excludes it.
+    const uint16_t pad_right  = pcs->frame_resize_enabled ? 0 : scs->max_input_pad_right;
+    const uint16_t pad_bottom = pcs->frame_resize_enabled ? 0 : scs->max_input_pad_bottom;
     // frame sizes
-    cm->frm_size.frame_width              = spr_params.encoding_width;
-    cm->frm_size.frame_height             = spr_params.encoding_height;
+    cm->frm_size.frame_width              = spr_params.encoding_width - (pcs->frame_superres_enabled ? 0 : pad_right);
+    cm->frm_size.frame_height             = spr_params.encoding_height - pad_bottom;
     cm->frm_size.render_width             = pcs->render_width;
     cm->frm_size.render_height            = pcs->render_height;
-    cm->frm_size.superres_upscaled_width  = pcs->render_width;
-    cm->frm_size.superres_upscaled_height = pcs->render_height;
+    cm->frm_size.superres_upscaled_width  = pcs->render_width - pad_right;
+    cm->frm_size.superres_upscaled_height = pcs->render_height - pad_bottom;
     cm->frm_size.superres_denominator     = spr_params.superres_denom;
 
     // align width and height to be a multiple of 8
@@ -1514,6 +1518,18 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
             pcs->frm_hdr.use_ref_frame_mvs = scs->mfmv_enabled;
         }
     }
+}
+
+/*
+ * Get a view of a picture to scale for the current picture. Super-res scales the coded width only, so the padding that
+ * aligns the width of a full resolution picture to a multiple of 8 is left out. The view shares its buffers with pic.
+ */
+static EbPictureBufferDesc get_scaling_source(const PictureParentControlSet* pcs, const EbPictureBufferDesc* pic) {
+    EbPictureBufferDesc src = *pic;
+    if (!pcs->frame_resize_enabled && pic->width == pcs->scs->max_input_luma_width) {
+        src.width -= pcs->scs->max_input_pad_right;
+    }
+    return src;
 }
 
 /*
@@ -1651,7 +1667,8 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
                         ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
 
                     // downsample input padded picture buffer
-                    svt_aom_resize_frame(ref_pic_ptr,
+                    const EbPictureBufferDesc scaling_src = get_scaling_source(pcs, ref_pic_ptr);
+                    svt_aom_resize_frame(&scaling_src,
                                          down_ref_pic_ptr,
                                          8, // only 8-bit buffer needed for open-loop processing
                                          num_planes,
@@ -1796,7 +1813,8 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, EbPictureBufferDesc* i
 
                 if (do_resize) {
                     // downsample input padded picture buffer
-                    svt_aom_resize_frame(ref_object->reference_picture,
+                    const EbPictureBufferDesc scaling_src = get_scaling_source(ppcs, ref_object->reference_picture);
+                    svt_aom_resize_frame(&scaling_src,
                                          down_ref_pic8bit,
                                          down_ref_pic8bit->bit_depth,
                                          num_planes,
@@ -2072,8 +2090,15 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
                 pcs->render_width         = spr_params.encoding_width;
                 pcs->render_height        = spr_params.encoding_height;
             }
-            // only encoding width is adjusted
-            calculate_scaled_size_helper(&spr_params.encoding_width, spr_params.superres_denom);
+            // only encoding width is adjusted, starting from the coded width without the alignment padding
+            const uint16_t coded_width = spr_params.encoding_width -
+                (pcs->frame_resize_enabled ? 0 : scs->max_input_pad_right);
+            uint16_t scaled_width = coded_width;
+            calculate_scaled_size_helper(&scaled_width, spr_params.superres_denom);
+            // the width is unchanged when it is too small to be scaled down
+            if (scaled_width != coded_width) {
+                spr_params.encoding_width = scaled_width;
+            }
         }
     }
 
@@ -2102,7 +2127,8 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
 
         // downsample picture buffer
         assert(pcs->enhanced_downscaled_pic);
-        svt_aom_resize_frame(input_pic,
+        const EbPictureBufferDesc scaling_src = get_scaling_source(pcs, input_pic);
+        svt_aom_resize_frame(&scaling_src,
                              pcs->enhanced_downscaled_pic,
                              pcs->enhanced_downscaled_pic->bit_depth,
                              num_planes,
