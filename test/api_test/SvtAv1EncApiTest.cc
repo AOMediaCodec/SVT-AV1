@@ -418,3 +418,80 @@ INSTANTIATE_TEST_SUITE_P(
                       SmallResParam{1, 65},   // minimal width, multi-SB height
                       SmallResParam{1, 360}   // tall strip, minimal width
                       ));
+
+// Encode noise with auto super-res and append all output packets to stream.
+static void encode_superres_auto(uint32_t width, uint32_t height, int frames,
+                                 std::vector<uint8_t> *stream) {
+    svt_av1_test::SvtAv1Context ctxt{};
+    ASSERT_EQ(EB_ErrorNone,
+              svt_av1_enc_init_handle(&ctxt.enc_handle, &ctxt.enc_params));
+    ctxt.enc_params.source_width = width;
+    ctxt.enc_params.source_height = height;
+    ctxt.enc_params.encoder_bit_depth = 8;
+    ctxt.enc_params.encoder_color_format = EB_YUV420;
+    ctxt.enc_params.enc_mode = 8;
+    ctxt.enc_params.qp = 50;
+    ctxt.enc_params.pred_structure = RANDOM_ACCESS;
+    ctxt.enc_params.superres_mode = SUPERRES_AUTO;
+    ASSERT_EQ(EB_ErrorNone,
+              svt_av1_enc_set_parameter(ctxt.enc_handle, &ctxt.enc_params));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_init(ctxt.enc_handle));
+
+    bool got_eos = false;
+    auto drain = [&](uint8_t send_done) {
+        EbBufferHeaderType *out = nullptr;
+        while (!got_eos &&
+               svt_av1_enc_get_packet(ctxt.enc_handle, &out, send_done) ==
+                   EB_ErrorNone) {
+            got_eos = (out->flags & EB_BUFFERFLAG_EOS) != 0;
+            stream->insert(stream->end(),
+                           out->p_buffer,
+                           out->p_buffer + out->n_filled_len);
+            svt_av1_enc_release_out_buffer(&out);
+        }
+    };
+
+    std::vector<uint8_t> luma(width * height);
+    std::vector<uint8_t> chroma(width * height / 4, 128);
+    uint32_t noise = 1;
+    for (int f = 0; f < frames; ++f) {
+        for (size_t i = 0; i < luma.size(); ++i) {
+            noise = noise * 1103515245u + 12345u;
+            luma[i] = (uint8_t)(i * 7 + f * 13 + (noise >> 16) % 40);
+        }
+        EbSvtIOFormat pic{};
+        pic.luma = luma.data();
+        pic.cb = chroma.data();
+        pic.cr = chroma.data();
+        pic.y_stride = width;
+        pic.cb_stride = width / 2;
+        pic.cr_stride = width / 2;
+        EbBufferHeaderType in{};
+        in.size = sizeof(in);
+        in.p_buffer = reinterpret_cast<uint8_t *>(&pic);
+        in.n_filled_len = (uint32_t)(luma.size() + 2 * chroma.size());
+        in.pts = f;
+        in.pic_type = EB_AV1_INVALID_PICTURE;
+        ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(ctxt.enc_handle, &in));
+        drain(0);
+    }
+    EbBufferHeaderType eos{};
+    eos.size = sizeof(eos);
+    eos.flags = EB_BUFFERFLAG_EOS;
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_send_picture(ctxt.enc_handle, &eos));
+    drain(1);
+    EXPECT_TRUE(got_eos);
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit(ctxt.enc_handle));
+    ASSERT_EQ(EB_ErrorNone, svt_av1_enc_deinit_handle(ctxt.enc_handle));
+}
+
+// A 16-pixel-wide frame cannot be scaled down, so there is no recode. Releasing
+// the references as if there were one lets two pictures share a buffer, and the
+// output then changes from run to run.
+TEST(SuperresAutoTest, MinWidthOutputIsRepeatable) {
+    std::vector<uint8_t> first, second;
+    ASSERT_NO_FATAL_FAILURE(encode_superres_auto(16, 64, 300, &first));
+    ASSERT_NO_FATAL_FAILURE(encode_superres_auto(16, 64, 300, &second));
+    EXPECT_FALSE(first.empty());
+    EXPECT_TRUE(first == second);
+}

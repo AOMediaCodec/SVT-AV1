@@ -2128,6 +2128,11 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
         // clean up if current frame doesn't need scaling
         pcs->enhanced_pic = pcs->enhanced_unscaled_pic;
         svt_aom_reset_resized_picture(scs, pcs, input_pic);
+        // The minimum scaled width can turn super-res off before the first coding loop. There is
+        // nothing to recode then, and downstream processes must not expect a recode.
+        if (pcs->superres_recode_loop == 0) {
+            pcs->superres_total_recode_loop = 0;
+        }
     }
 #endif
 }
