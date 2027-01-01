@@ -14,6 +14,9 @@
 /**************************************
  * Includes
  **************************************/
+#include <errno.h>
+#include <inttypes.h>
+#include <string.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -1006,6 +1009,43 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
 
+    if (config->num_zones > 0) {
+        if (!config->quality_zones) {
+            SVT_ERROR("Quality zones array is NULL with num_zones=%u\n", config->num_zones);
+            return_error = EB_ErrorBadParameter;
+        } else if (config->rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF || config->lossless) {
+            SVT_WARN("Zones are only supported in non-lossless CRF/CQP mode and will be ignored\n");
+            EB_FREE(config->quality_zones);
+            config->quality_zones = NULL;
+            config->num_zones     = 0;
+        } else {
+            for (uint16_t i = 0; i < config->num_zones; i++) {
+                const SvtAv1QualityZone* zone = &config->quality_zones[i];
+                if (zone->start_frame > zone->end_frame) {
+                    SVT_ERROR("Invalid zone %u: start_frame (%" PRIu64 ") > end_frame (%" PRIu64 ")\n",
+                              (unsigned)(i + 1),
+                              zone->start_frame,
+                              zone->end_frame);
+                    return_error = EB_ErrorBadParameter;
+                }
+                if (zone->qp > MAX_QP_VALUE) {
+                    SVT_ERROR("Invalid zone %u: qp (%u) must be [0 - %d]\n",
+                              (unsigned)(i + 1),
+                              (unsigned)zone->qp,
+                              MAX_QP_VALUE);
+                    return_error = EB_ErrorBadParameter;
+                } else if ((zone->qp < MAX_QP_VALUE && zone->extended_crf_qindex_offset > 3) ||
+                           (zone->qp == MAX_QP_VALUE && zone->extended_crf_qindex_offset > (7 * 4))) {
+                    SVT_ERROR("Invalid zone %u: extended_crf_qindex_offset (%u) out of range for qp %u\n",
+                              (unsigned)(i + 1),
+                              (unsigned)zone->extended_crf_qindex_offset,
+                              (unsigned)zone->qp);
+                    return_error = EB_ErrorBadParameter;
+                }
+            }
+        }
+    }
+
     return return_error;
 }
 
@@ -1184,6 +1224,8 @@ EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr) {
     config_ptr->max_hierarchical_levels = 0;
 
     config_ptr->max_allowed_consecutive_frames_skips = 0;
+    config_ptr->quality_zones                        = NULL;
+    config_ptr->num_zones                            = 0;
 
     return return_error;
 }
@@ -1297,6 +1339,20 @@ void svt_av1_print_lib_params(SequenceControlSet* scs) {
                     "/ %d\n",
                     (int)config->target_bit_rate / 1000);
                 break;
+            }
+        }
+        if (config->quality_zones && config->num_zones > 0) {
+            const char* mode_str = (scs->tpl || scs->static_config.enable_variance_boost) ? "CRF" : "CQP";
+            SVT_INFO("SVT [config]: quality zones number\t\t\t\t\t\t: %u\n", (unsigned)config->num_zones);
+            for (uint16_t i = 0; i < config->num_zones; i++) {
+                const SvtAv1QualityZone* zone    = &config->quality_zones[i];
+                double                   quality = (double)zone->qp + (double)zone->extended_crf_qindex_offset / 4.0;
+                SVT_INFO("SVT [config]:   zone %u\t\t\t\t\t\t\t: frames %" PRIu64 "-%" PRIu64 ", %s %.2f\n",
+                         (unsigned)(i + 1),
+                         zone->start_frame,
+                         zone->end_frame,
+                         mode_str,
+                         quality);
             }
         }
         if (config->rate_control_mode != SVT_AV1_RC_MODE_CBR) {
@@ -2237,6 +2293,110 @@ static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv1SFramePositio
             return svt_aom_parse_##opt(&config_struct->opt, value) ? EB_ErrorNone : EB_ErrorBadParameter; \
     } while (0)
 
+static EbErrorType parse_zone_frame_num(const char* nptr, uint64_t* out, char** nextptr) {
+    if (*nptr < '0' || *nptr > '9') {
+        return EB_ErrorBadParameter;
+    }
+
+    errno = 0;
+    char*              endptr;
+    unsigned long long val = strtoull(nptr, &endptr, 10);
+    if (errno == ERANGE || endptr == nptr || *endptr != ',') {
+        return EB_ErrorBadParameter;
+    }
+
+    *out     = (uint64_t)val;
+    *nextptr = endptr;
+    return EB_ErrorNone;
+}
+
+static EbErrorType str_to_quality_zones(const char* zones_str, SvtAv1QualityZone** zones_out, uint16_t* num_zones_out) {
+    if (!zones_str || *zones_str == '\0') {
+        *zones_out     = NULL;
+        *num_zones_out = 0;
+        return EB_ErrorNone;
+    }
+
+    // Count slashes to determine number of zones
+    uint32_t zone_count = 1;
+    for (const char* p = zones_str; *p; p++) {
+        if (*p == '/') {
+            zone_count++;
+        }
+    }
+
+    if (zone_count > UINT16_MAX) {
+        SVT_ERROR("Too many zones specified (%u), maximum is %u\n", zone_count, (unsigned)UINT16_MAX);
+        return EB_ErrorBadParameter;
+    }
+
+    // Allocate memory for zones
+    SvtAv1QualityZone* zones = NULL;
+    EB_MALLOC(zones, zone_count * sizeof(*zones));
+
+    // Parse zones
+    const char* p            = zones_str;
+    uint16_t    parsed_zones = 0;
+    while (*p) {
+        char*    endptr = NULL;
+        uint64_t start  = 0;
+        if (parse_zone_frame_num(p, &start, &endptr) != EB_ErrorNone) {
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+        p = endptr + 1;
+
+        uint64_t end = 0;
+        if (parse_zone_frame_num(p, &end, &endptr) != EB_ErrorNone) {
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+        p = endptr + 1;
+
+        if (*p == ' ' || *p == '\t' || (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))) {
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+
+        double quality = 0.0;
+        if (str_to_double(p, &quality, &endptr) != EB_ErrorNone || (*endptr != '/' && *endptr != '\0') ||
+            (*endptr == '/' && *(endptr + 1) == '\0')) {
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+
+        // Validate zone parameters
+        if (start > end) {
+            SVT_ERROR("Invalid zone: start frame (%" PRIu64 ") > end frame (%" PRIu64 ")\n", start, end);
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+
+        if (!(quality >= 0.0 && quality <= 70.0)) {
+            SVT_ERROR("Invalid quality value (%.2f) in zone, must be [0 - 70]\n", quality);
+            EB_FREE(zones);
+            return EB_ErrorBadParameter;
+        }
+
+        uint32_t extended_q_index                      = (uint32_t)(quality * 4);
+        uint32_t qp                                    = AOMMIN(MAX_QP_VALUE, (uint32_t)quality);
+        zones[parsed_zones].start_frame                = start;
+        zones[parsed_zones].end_frame                  = end;
+        zones[parsed_zones].qp                         = (uint8_t)qp;
+        zones[parsed_zones].extended_crf_qindex_offset = (uint8_t)(extended_q_index - qp * 4);
+        parsed_zones++;
+
+        p = endptr;
+        if (*p == '/') {
+            p++;
+        }
+    }
+
+    *zones_out     = zones;
+    *num_zones_out = parsed_zones;
+    return EB_ErrorNone;
+}
+
 #if CONFIG_ENABLE_FAST_DECODE_3
 static EbErrorType enc_parse_parameter(EbSvtAv1EncConfiguration* config_struct, const char* name, const char* value) {
 #else
@@ -2352,6 +2512,21 @@ EB_API EbErrorType svt_av1_enc_parse_parameter(EbSvtAv1EncConfiguration* config_
 
     if (!strcmp(name, "sframe-qp-offset")) {
         return str_to_sframe_qp_offset(value, &config_struct->sframe_posi, &config_struct->sframe_qp_offset);
+    }
+
+    if (!strcmp(name, "zones")) {
+        if (config_struct->quality_zones) {
+            EB_FREE(config_struct->quality_zones);
+            config_struct->quality_zones = NULL;
+        }
+        config_struct->num_zones = 0;
+
+        EbErrorType err = str_to_quality_zones(value, &config_struct->quality_zones, &config_struct->num_zones);
+        if (err != EB_ErrorNone) {
+            SVT_ERROR("Failed to parse zones parameter: %s\n", value);
+            return err;
+        }
+        return EB_ErrorNone;
     }
 
     // uint32_t fields

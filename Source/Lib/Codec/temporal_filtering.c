@@ -2718,7 +2718,7 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
     // Fixed-QP offsets are use here since final picture QP(s) are not generated @ this early stage
     const int bit_depth            = scs->static_config.encoder_bit_depth;
     int       active_best_quality  = 0;
-    int       active_worst_quality = quantizer_to_qindex[(uint8_t)scs->static_config.qp];
+    int       active_worst_quality = quantizer_to_qindex[centre_pcs->effective_qp.qp];
     int       q;
     FP_ASSERT(TF_Q_DECAY_THRESHOLD == 20);
     int offset_idx;
@@ -3267,7 +3267,7 @@ static EbErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet** 
         // Hyper-parameter for filter weight adjustment.
         decay_control = 3;
         // Decrease the filter strength for low QPs
-        if (scs->static_config.qp <= ALT_REF_QP_THRESH) {
+        if (centre_pcs->effective_qp.qp <= ALT_REF_QP_THRESH) {
             decay_control--;
         }
     }

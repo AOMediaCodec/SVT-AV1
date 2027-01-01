@@ -310,6 +310,29 @@ typedef struct SequenceControlSet {
 #endif
 } SequenceControlSet;
 
+static INLINE SvtAv1EffectiveQp svt_av1_get_effective_qp(const SequenceControlSet* scs, uint64_t picture_number) {
+    SvtAv1EffectiveQp eff = {
+        (uint8_t)scs->static_config.qp,
+        (uint8_t)scs->static_config.extended_crf_qindex_offset,
+    };
+
+    if (scs->static_config.rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF || scs->static_config.lossless ||
+        !scs->static_config.quality_zones || scs->static_config.num_zones == 0) {
+        return eff;
+    }
+
+    for (uint16_t i = scs->static_config.num_zones; i > 0; --i) {
+        const SvtAv1QualityZone* zone = &scs->static_config.quality_zones[i - 1];
+        if (picture_number >= zone->start_frame && picture_number <= zone->end_frame) {
+            eff.qp                         = zone->qp;
+            eff.extended_crf_qindex_offset = zone->extended_crf_qindex_offset;
+            return eff;
+        }
+    }
+
+    return eff;
+}
+
 typedef struct EbSequenceControlSetInstance {
     EbDctor             dctor;
     EncodeContext*      enc_ctx;
