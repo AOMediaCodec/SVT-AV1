@@ -415,8 +415,8 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
             const int boff = CDEF_HALO * ((int32_t)fbr + vb_step < nvfb);
             const int roff = CDEF_HALO * ((int32_t)fbc + hb_step < nhfb);
 
-            uint8_t(*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].dir;
-            int32_t(*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].var;
+            uint8_t (*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].dir;
+            int32_t (*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].var;
             for (int pli = 0; pli < num_planes; pli++) {
                 const int width  = nhb << mi_wide_l2[pli];
                 const int height = nvb << mi_high_l2[pli];
