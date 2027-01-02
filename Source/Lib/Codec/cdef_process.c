@@ -334,12 +334,7 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
 #endif
 
 #if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
-    int32_t   toff_prev  = CDEF_VBORDER;
-    int32_t   loff_prev  = CDEF_HBORDER;
-    int32_t   ysize_prev = (1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_VBORDER;
-    int32_t   xsize_prev = (1 << MAX_SB_SIZE_LOG2) + 2 * CDEF_HBORDER;
-    uint16_t* inbuf      = ctx->inbuf; // 16-bit sentinel buffer (HBD / non-8bit path only)
-    uint16_t* in         = inbuf + CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER;
+    uint16_t* in = ctx->inbuf + CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER;
 #endif
 #if CDEF_8BITS_PATH
     // 8-bit padded buffer for the native interior path (replaces the 8->16 widen
@@ -415,78 +410,45 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
             }
             pcs->skip_cdef_seg[fb_idx] = 0;
 
-            int32_t toff = CDEF_VBORDER * (fbr != 0);
-            int32_t loff = CDEF_HBORDER * (fbc != 0);
-            int32_t boff = CDEF_VBORDER * ((int32_t)fbr + vb_step < nvfb);
-            int32_t roff = CDEF_HBORDER * ((int32_t)fbc + hb_step < nhfb);
+            const int toff = CDEF_HALO * (fbr != 0);
+            const int loff = CDEF_HALO * (fbc != 0);
+            const int boff = CDEF_HALO * ((int32_t)fbr + vb_step < nvfb);
+            const int roff = CDEF_HALO * ((int32_t)fbc + hb_step < nhfb);
 
             uint8_t (*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].dir;
             int32_t (*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fb_idx].var;
             for (int pli = 0; pli < num_planes; pli++) {
-#if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
-                int32_t ysize = (nvb << mi_high_l2[pli]) + boff + toff;
-                int32_t xsize = (nhb << mi_wide_l2[pli]) + roff + loff;
-#endif
+                const int width  = nhb << mi_wide_l2[pli];
+                const int height = nvb << mi_high_l2[pli];
+                const int yoff   = (lr << mi_high_l2[pli]) - toff;
+                const int xoff   = (lc << mi_wide_l2[pli]) - loff;
 #if CDEF_8BITS_PATH
-                // 8-bit content (RTC): filter via the boundary-aware hybrid. Build the 8-bit in8
-                // buffer DIRECTLY from recon (interior AND frame-edge fbs); off-frame halo is left
-                // as garbage and masked geometrically by the bounded kernel -- no 16-bit sentinel.
                 const bool native_8bit = !is_16bit;
+                if (native_8bit) {
+                    svt_cdef_copy_rect8(in8 - toff * CDEF_BSTRIDE - loff,
+                                        CDEF_BSTRIDE,
+                                        src[pli],
+                                        yoff,
+                                        xoff,
+                                        stride_src[pli],
+                                        height + toff + boff,
+                                        width + loff + roff);
+                }
 #else
                 const bool native_8bit = false;
 #endif
 #if !CDEF_8BITS_PATH || CONFIG_ENABLE_HIGH_BIT_DEPTH
                 if (!native_8bit) {
-                    /* We avoid filtering the pixels for which some of the pixels to
-                   average are outside the frame. We could change the filter instead,
-                   but it would add special cases for any future vectorization.
-                   Avoid memset'ting when dirty rect is inside the new one.
-                   TODO: this could be further optimized - fill out only borders, separate buffers for Y & UV */
-                    bool need_to_reset = toff_prev > toff || loff_prev > loff ||
-                        ysize - toff < ysize_prev - toff_prev || xsize - loff < xsize_prev - loff_prev;
-                    if (need_to_reset) {
-                        uint16_t* p = &in[(-toff_prev * CDEF_BSTRIDE - loff_prev)];
-                        for (int r = 0; r < ysize_prev; r++) {
-                            svt_memset(p, (uint8_t)CDEF_VERY_LARGE, sizeof(p[0]) * xsize_prev);
-                            p += CDEF_BSTRIDE;
-                        }
-                    }
-                    toff_prev  = toff;
-                    loff_prev  = loff;
-                    ysize_prev = ysize;
-                    xsize_prev = xsize;
-
-                    svt_aom_copy_sb8_16(&in[(-toff * CDEF_BSTRIDE - loff)],
+                    svt_cdef_fill_search_borders(in, width, height, toff, loff, boff, roff);
+                    svt_aom_copy_sb8_16(in - toff * CDEF_BSTRIDE - loff,
                                         CDEF_BSTRIDE,
                                         src[pli],
-                                        (lr << mi_high_l2[pli]) - toff,
-                                        (lc << mi_wide_l2[pli]) - loff,
+                                        yoff,
+                                        xoff,
                                         stride_src[pli],
-                                        ysize,
-                                        xsize,
+                                        height + toff + boff,
+                                        width + loff + roff,
                                         is_16bit);
-                }
-#endif
-#if CDEF_8BITS_PATH
-                if (native_8bit) {
-                    // The bounded 8-bit kernel reads only +/-CDEF_HALO around the body, so copy just a
-                    // HALO-wide halo (not the HBORDER/VBORDER SIMD padding). Off-frame sides have 0 halo;
-                    // those taps are masked geometrically. svt_cdef_copy_rect8 dispatches on the (now
-                    // apply-matching) width to a constant-size memcpy.
-                    const int32_t toff8  = CDEF_HALO * (fbr != 0);
-                    const int32_t loff8  = CDEF_HALO * (fbc != 0);
-                    const int32_t boff8  = CDEF_HALO * ((int32_t)fbr + vb_step < nvfb);
-                    const int32_t roff8  = CDEF_HALO * ((int32_t)fbc + hb_step < nhfb);
-                    const int32_t ysize8 = (nvb << mi_high_l2[pli]) + boff8 + toff8;
-                    const int32_t xsize8 = (nhb << mi_wide_l2[pli]) + roff8 + loff8;
-                    svt_cdef_copy_rect8(&in8[(-toff8 * CDEF_BSTRIDE - loff8)],
-                                        CDEF_BSTRIDE,
-                                        src[pli],
-                                        (lr << mi_high_l2[pli]) - toff8,
-                                        (lc << mi_wide_l2[pli]) - loff8,
-                                        stride_src[pli],
-                                        ysize8,
-                                        xsize8);
                 }
 #endif
 
@@ -530,8 +492,8 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
                                                loff == 0,
                                                boff == 0,
                                                roff == 0,
-                                               nvb << mi_high_l2[pli],
-                                               nhb << mi_wide_l2[pli],
+                                               height,
+                                               width,
                                                xdec[pli],
                                                ydec[pli],
                                                *dir,
@@ -605,8 +567,8 @@ static void cdef_seg_search(CdefContext* ctx, PictureControlSet* pcs, SequenceCo
                                                loff == 0,
                                                boff == 0,
                                                roff == 0,
-                                               nvb << mi_high_l2[pli],
-                                               nhb << mi_wide_l2[pli],
+                                               height,
+                                               width,
                                                xdec[pli],
                                                ydec[pli],
                                                *dir,
